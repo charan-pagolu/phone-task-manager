@@ -14,8 +14,18 @@ android {
         applicationId = "dev.phonetaskmanager"
         minSdk = 26          // Android 8.0 and newer
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
+    }
+
+    signingConfigs {
+        // One fixed key in the repo, so every GitHub build installs over the last one as an update.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {

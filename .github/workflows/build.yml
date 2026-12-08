@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,3 +29,15 @@ jobs:
         with:
           name: phone-task-manager-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      # Also put the APK on the repo's Releases page, so it downloads straight to a phone.
+      - name: Publish to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk PhoneTaskManager.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest PhoneTaskManager.apk \
+            --title "Phone Task Manager (latest build)" \
+            --notes "Debug build from ${GITHUB_SHA::7}. Download PhoneTaskManager.apk on your phone and open it to install." \
+            --target "$GITHUB_SHA"

@@ -1,10 +1,10 @@
 # Phone Task Manager
 
-**Windows Task Manager, for your Android phone.** Live CPU, memory, network, battery, storage and temperature graphs, the apps that are running and recently active, screen time and data use per app, storage and a disk speed test, every sensor, full device details, a home screen widget, battery alerts and a week of history.
+**Windows Task Manager, for your Android phone.** Live CPU, memory, network, battery, storage and temperature graphs, the apps that are running and recently active, screen time and data use per app, storage and a disk speed test, every sensor, full device details, a home screen widget, battery alerts, and a week of history you can export as a spreadsheet.
 
 - **Private by design.** The app has no internet permission, so it cannot send anything anywhere. Everything it reads stays on the phone.
 - **Works on Android 8.0 (API 26) and newer**, phones and tablets, light or dark mode.
-- **Current version: 2.1** (version code 3).
+- **Current version: 2.2** (version code 4).
 
 ---
 
@@ -24,7 +24,7 @@
 12. [Project layout](#12-project-layout)
 13. [Tests](#13-tests)
 14. [The signing key](#14-the-signing-key)
-15. [Could it go on Google Play?](#15-could-it-go-on-google-play)
+15. [Get it ready for Google Play](#15-get-it-ready-for-google-play)
 16. [Could it run on an iPhone?](#16-could-it-run-on-an-iphone)
 17. [Known limits and what hasn't been tested on a real phone](#17-known-limits-and-what-hasnt-been-tested-on-a-real-phone)
 18. [Version history](#18-version-history)
@@ -55,10 +55,34 @@ Every push to `main` builds the app on GitHub and puts the newest APK on this re
 
 Most of the app works with no permissions at all. The one that unlocks the most is **Usage Access**, which Android only lets you turn on in Settings, not from a pop-up.
 
-- Wherever a screen needs it, you'll see a card with a **Grant** button. It opens Android's Usage Access page.
+- Wherever a screen needs it, you'll see a card with a **Turn on Usage Access** button. It opens Android's Usage Access page.
 - Find **Phone Task Manager** in the list and turn on **Permit usage access**, then come back. The app picks it up straight away.
 
 Without it you still get live CPU, memory, battery, network, storage totals, sensors, device details and the installed app list. With it you also get which apps are running, screen time, app opens, unlocks, per-app storage size and per-app data use.
+
+### If the switch is greyed out: "Allow restricted settings"
+
+On **Android 13 and newer**, Android blocks a few sensitive settings for apps that weren't installed from an app store (Google calls this "restricted settings"). Android 13 applied it to accessibility and notification access; Android 15 added Usage Access to the list, and some phone makers apply it earlier. Because this app is installed from its APK, you may see the Usage Access switch greyed out, or a message like **"Restricted setting: for your security, this setting is currently unavailable"**.
+
+To allow it, once:
+
+1. Try to turn on Usage Access first and tap **OK** on the "Restricted setting" message. (Android only shows the option below after you've seen that message.)
+2. Open the app's **App info** page. The quickest way: long-press the Phone Task Manager icon and tap **App info** (ⓘ), or tap **Open App info** on the app's Usage Access card, or go to **Settings > Apps > Phone Task Manager**.
+3. Tap the **⋮** menu in the top-right corner and choose **Allow restricted settings**.
+   - On some Samsung phones there's no ⋮ menu; scroll down the App info page and tap **Allow restricted settings** there.
+   - On newer Samsung phones with **Auto Blocker** turned on (Settings > Security and privacy > Auto Blocker), you may need to turn Auto Blocker off first.
+4. Confirm with your PIN, pattern or fingerprint.
+5. Go back to the app, tap **Turn on Usage Access**, and switch it on. It now works normally.
+
+The app's Usage Access card shows these steps itself, with an **Open App info** button, when it detects it was installed outside an app store on Android 13 or newer. A copy installed from Google Play doesn't need this step at all.
+
+**Is it safe?** Yes, for this app:
+
+- **It only applies to this one app.** Allowing restricted settings for Phone Task Manager doesn't change anything for any other app, and doesn't turn anything on by itself. It only lets you turn on Usage Access for it.
+- **Why Android asks:** scam apps sent as download links try to trick people into granting powerful access. The extra step makes sure you meant it. Here you know where the app came from: it's built from the code in this repository by GitHub, and signed with this repository's key.
+- **What Usage Access lets the app see:** which apps you used, when and for how long, and how much storage and data each one uses. It can't read your messages, photos, passwords or what's inside other apps.
+- **Nothing leaves the phone.** The app has no internet permission (you can check: `AndroidManifest.xml` has no `INTERNET` line), so it can't send any of this anywhere. The only way data leaves is if you tap **Share** or **Save to Files** on the History page yourself.
+- **You can undo it any time:** turn Usage Access off on the same Settings page, or uninstall the app.
 
 ---
 
@@ -83,7 +107,7 @@ The home tab, like Task Manager's Performance tab.
   - **Battery:** a charge ring, charging state and source, health, voltage, temperature, and a live graph of the current flowing in or out.
   - **Storage:** used and free space with a link to the Storage tab.
   - **Thermal:** Android's thermal status and headroom, and every temperature sensor the phone lets apps read.
-- **Today card:** battery used and charged today, data used and a small chart. Tap it for [History](#4-history).
+- **Today card:** battery used and charged today, data used and a small chart. Tap it for [History](#4-history), where you can also export it.
 - **Widget card:** an **Add** button that puts the [home screen widget](#6-home-screen-widget) on your home screen.
 
 ### Apps
@@ -139,6 +163,27 @@ Open it from the **Today** card on Overview. It answers "what happened today?" a
 - Data counters reset when the phone restarts; the app notices the reset and doesn't count it as a huge spike.
 - History starts from the day you install 2.1, so the 7-day view fills up over the first week.
 
+### Export your history
+
+At the bottom of the History page, the **Export** card turns the readings you're looking at (today or the past 7 days) into a spreadsheet file:
+
+- **Share** opens Android's share sheet, so you can send the file to Gmail, Drive, WhatsApp, Slack or any other app. The message also includes a short summary: battery used and charged, drain per hour, peak and average temperature, data used (Wi-Fi and mobile), and memory.
+- **Save to Files** opens Android's file picker so you can save it to your phone's Downloads, Google Drive or any other folder you choose.
+
+The file is named like `phone-history-2026-12-09-today.csv` and opens in Google Sheets, Excel or Numbers. It has one row per reading:
+
+| Column | Meaning |
+|---|---|
+| Time | Local date and time of the reading (`2026-12-09 14:05`) |
+| Battery % | Battery level |
+| Charging | `yes` or `no` |
+| Battery temp (°C) | Battery temperature, empty if the phone doesn't report it |
+| Memory in use % | Share of memory in use |
+| Wi-Fi and other data (MB) | Data used since the row before, on Wi-Fi and anything that isn't mobile data |
+| Mobile data (MB) | Mobile data used since the row before |
+
+The data columns add up to the period's total. Nothing is sent anywhere unless you pick an app to send it to: the app still has no internet permission. A shared copy is kept in the app's private cache only until the next export.
+
 ---
 
 ## 5. Battery alerts
@@ -179,14 +224,14 @@ Tap the **bell** on Overview. Three alerts, each with its own switch and slider:
 | Permission | Why | When you're asked |
 |---|---|---|
 | *(none)* | CPU speeds, memory, battery, network speed, storage totals, sensors, device details, the installed app list | Never; works right away |
-| **Usage Access** (`PACKAGE_USAGE_STATS`) | Which apps are running or were used recently, screen time, app opens, unlocks, per-app storage size, per-app data use, data used this month | You turn it on in Settings via the **Grant** button |
-| **See all apps** (`QUERY_ALL_PACKAGES`) | Since Android 11, apps only see a few other apps unless they declare this. Needed so the Apps list is complete. | Granted at install |
+| **Usage Access** (`PACKAGE_USAGE_STATS`) | Which apps are running or were used recently, screen time, app opens, unlocks, per-app storage size, per-app data use, data used this month | You turn it on in Settings via the **Turn on Usage Access** button; on Android 13+ you may need to [allow restricted settings](#if-the-switch-is-greyed-out-allow-restricted-settings) first |
+| **See all apps** (`QUERY_ALL_PACKAGES`) | Since Android 11, apps only see a few other apps unless they declare this. Needed so the Apps list is complete. The Google Play version leaves it out and lists every app with a launcher icon instead (see [section 15](#15-get-it-ready-for-google-play)). | Granted at install |
 | **Network and Wi-Fi state** | Connection type, Wi-Fi signal, link speed and frequency | Granted at install |
 | **Location** (optional) | Android hides the Wi-Fi network's name from apps without location access. Used for nothing else. | Only if you tap **Show Wi-Fi name** on the Network page |
 | **Notifications** (`POST_NOTIFICATIONS`) | Battery alerts | Android 13+ asks when you first switch an alert on |
 | **Request uninstall** (`REQUEST_DELETE_PACKAGES`) | Lets the **Uninstall** button open Android's own uninstall prompt. You still confirm every uninstall. | Granted at install |
 
-There is **no internet permission**, and backups are turned off (`allowBackup="false"`), so the app's data never leaves the phone.
+There is **no internet permission**, and backups are turned off (`allowBackup="false"`), so the app's data never leaves the phone unless you export it yourself. Exports go through Android's share sheet or file picker, which need no extra permission: a `FileProvider` gives the one app you pick read access to the one exported file.
 
 ---
 
@@ -231,21 +276,33 @@ You don't need to build anything to use the app (see [section 1](#1-install-it-o
 2. **File > Open** and pick the project folder.
 3. Let it sync. The first sync downloads Gradle, the plugin and Android SDK 36; accept if Studio asks to install SDK Platform 36 or Build Tools.
 4. **Build > Build App Bundle(s) / APK(s) > Build APK(s)**, or press **Run** with a phone connected.
-5. The APK is at `app/build/outputs/apk/debug/app-debug.apk`.
+5. The APK is at `app/build/outputs/apk/sideload/debug/app-sideload-debug.apk`.
 
 ### From a terminal
 
 With the Android SDK installed and `ANDROID_HOME` set:
 
 ```
-./gradlew assembleDebug            # build the APK
-./gradlew testDebugUnitTest        # run the unit tests
-./gradlew installDebug             # build and install on a connected phone
+./gradlew assembleSideloadDebug        # build the APK (same as the Releases page)
+./gradlew testSideloadDebugUnitTest    # run the unit tests
+./gradlew installSideloadDebug         # build and install on a connected phone
+./gradlew bundlePlayRelease            # build the Google Play bundle (.aab)
 ```
 
 On Windows use `gradlew.bat` instead of `./gradlew`.
 
-To change the version shown in the app, edit `versionCode` (must go up by one each release) and `versionName` in `app/build.gradle.kts`.
+### Two versions from one codebase
+
+The app has two **build flavors**:
+
+| Flavor | What it's for | Differences |
+|---|---|---|
+| **sideload** (default) | The APK on the Releases page | Full app list (`QUERY_ALL_PACKAGES`), signed with the repo's fixed key |
+| **play** | Google Play | No `QUERY_ALL_PACKAGES` (the Apps list shows every app with a launcher icon), signed with your own upload key |
+
+In Android Studio, pick the flavor in **Build > Select Build Variant** (`sideloadDebug` is the default). The APK is at `app/build/outputs/apk/sideload/debug/app-sideload-debug.apk`; the bundle at `app/build/outputs/bundle/playRelease/app-play-release.aab`.
+
+To change the version shown in the app, edit `versionCode` (must go up with each release) and `versionName` in `app/build.gradle.kts`. The Play workflow sets its own, higher version code automatically.
 
 ---
 
@@ -256,11 +313,13 @@ The workflow is `.github/workflows/build.yml`, named **Build debug APK**.
 - **When it runs:** on every push to `main`, and by hand from the **Actions** tab (**Run workflow**).
 - **What it does:**
   1. Checks out the code and sets up Java 21 (Temurin). GitHub's Ubuntu runners already have the Android SDK.
-  2. Runs `./gradlew --no-daemon testDebugUnitTest assembleDebug`, so **a build only succeeds if every unit test passes**.
+  2. Runs `./gradlew --no-daemon testSideloadDebugUnitTest assembleSideloadDebug bundlePlayRelease`, so **a build only succeeds if every unit test passes** and the Play version still compiles (that Play bundle is unsigned and thrown away).
   3. Uploads the APK as a build artifact named `phone-task-manager-debug`.
   4. Replaces the release tagged **latest** with a new one holding `PhoneTaskManager.apk`, so the download link always points to the newest build. The release notes name the commit it was built from.
 - It needs `contents: write` permission to publish the release, which the workflow sets itself. No secrets are needed.
 - A build takes a few minutes. If one fails, open it in the **Actions** tab; the first red step shows the error.
+
+A second workflow, `.github/workflows/play-bundle.yml` (**Build Play bundle**), only runs when you start it by hand. It builds the signed Google Play bundle with your upload key from the repo's secrets, gives it a new version code (100 + the run number), and offers it as a download named `phone-task-manager-play-bundle` on the run's page for 30 days. It uploads nothing to Google Play. See [section 15](#15-get-it-ready-for-google-play).
 
 ---
 
@@ -292,6 +351,11 @@ The app is written in **Kotlin** with **Jetpack Compose** for the UI. There's on
 - **Alert settings and state:** Android `SharedPreferences` (`AlertStore`).
 - Nothing is stored anywhere else, and nothing is sent anywhere. Uninstalling the app deletes all of it.
 
+### Export
+
+- `core/Report.kt` builds the CSV (one row per reading, data used since the row before) and the short summary. It's pure Kotlin and unit-tested.
+- `ui/Export.kt` writes the file and hands it over. **Share** saves it in the app's private cache (`cache/exports/`, replaced on each export) and passes a read-only `content://` link through Android's share sheet using a `FileProvider` (`res/xml/file_paths.xml` allows only that folder). **Save to Files** uses Android's file picker (`ACTION_CREATE_DOCUMENT`), so the app writes only to the file you create. A byte-order mark at the start lets Excel read the °C sign correctly.
+
 ### Widget
 
 - `widget/PulseWidget.kt` is a standard `AppWidgetProvider`. Home screen widgets can't run Compose, so the widget paints its rings, glow and text into a bitmap (`WidgetPainter`) sized to the widget, and shows that bitmap in a single `ImageView`.
@@ -308,15 +372,19 @@ The app is written in **Kotlin** with **Jetpack Compose** for the UI. There's on
 
 ```
 .github/workflows/build.yml        GitHub build: test, build APK, publish to Releases
+.github/workflows/play-bundle.yml  manual: signed Google Play bundle from your upload key
+play/                              Play Console texts: privacy policy, store listing, form answers
 app/build.gradle.kts               app config, versions, dependencies, signing
 app/debug.keystore                 fixed signing key (see section 14)
-app/src/main/AndroidManifest.xml   permissions, activity, widget receiver
+app/src/main/AndroidManifest.xml   permissions, activity, widget receiver, export file provider
+app/src/play/AndroidManifest.xml   Play flavor only: removes QUERY_ALL_PACKAGES
 app/src/main/java/dev/phonetaskmanager/
   MainActivity.kt                  app entry, frame clock, navigation, sheets
   MainViewModel.kt                 all screen state; live stream, history, alerts
   core/                            pure Kotlin logic, no Android (unit-tested)
     Alerts.kt                        alert rules and check timing
     Trends.kt                        history maths: gaps, charging runs, data buckets
+    Report.kt                        history export: CSV rows and summary
     Fmt.kt                           number, size, speed and time formatting
     Metrics.kt                       CPU estimate and battery maths
     ProcParsers.kt                   /proc and /sys parsing
@@ -343,24 +411,28 @@ app/src/main/java/dev/phonetaskmanager/
     DeviceScreen.kt                  Device tab (specs and sensors)
     HistoryScreen.kt                 History page, Today and widget cards, alerts sheet
     Sheets.kt                        update speed and info sheets
+    Export.kt                        Share and Save to Files for History
 app/src/main/res/
   xml/pulse_widget_info.xml        widget size and refresh settings
+  xml/file_paths.xml               the one folder exports can be shared from
   layout/widget_*.xml              widget and its preview
   drawable/                        app icon, notification icon, widget preview
   values/                          strings, colours, theme
 app/src/test/java/dev/phonetaskmanager/core/
   CoreLogicTest.kt                 formatting, parsing, CPU estimate, usage maths
   AlertsAndTrendsTest.kt           alert rules and history maths
+  ReportTest.kt                    export CSV and summary
 ```
 
 ---
 
 ## 13. Tests
 
-There are **33 unit tests** for the pure logic in `core/`, run with `./gradlew testDebugUnitTest` and on every GitHub build.
+There are **39 unit tests** for the pure logic in `core/`, run with `./gradlew testSideloadDebugUnitTest` and on every GitHub build.
 
 - `CoreLogicTest.kt` (21 tests): formatting of sizes, speeds and durations; parsing of `/proc` and `/sys` files; the CPU usage estimate; screen time and "running now" from usage events; battery maths such as current units and sign.
 - `AlertsAndTrendsTest.kt` (12 tests): each alert fires once per crossing and re-arms correctly, the heat cooldown, check timing near a threshold, counter resets after a reboot, data per hour and per day, charging stretches and gaps in history.
+- `ReportTest.kt` (6 tests): the export's header and rows, empty cells for missing readings, data after a reboot reset, quoting, the summary and safe file names.
 
 Code that talks to Android (readers, UI, widget, background work) has no automated tests; see [section 17](#17-known-limits-and-what-hasnt-been-tested-on-a-real-phone).
 
@@ -373,22 +445,73 @@ Android only installs an update over an app if both are signed with the same key
 So the repo includes one fixed key, `app/debug.keystore` (alias `androiddebugkey`, password `android`, Android's standard debug values), and both debug and release builds are signed with it.
 
 - This is **fine for a private, sideloaded app**: anyone who could misuse the key would need access to this private repo.
-- It is **not suitable for Google Play** or for a public repo. A Play release needs its own private upload key kept out of the repo, for example in a GitHub Actions secret (see [section 15](#15-could-it-go-on-google-play)).
+- It is **not used for Google Play** and shouldn't be used if the repo is ever made public. The Play version is signed with your own private **upload key**, which never goes in the repo: the Play workflow reads it from GitHub secrets (see [section 15](#15-get-it-ready-for-google-play)).
 - Changing the key later means one more uninstall and reinstall, which wipes History and alert settings.
 
 ---
 
-## 15. Could it go on Google Play?
+## 15. Get it ready for Google Play
 
-Yes, with some work. Roughly what it would take (Google's rules change, so check Play Console's current requirements before starting):
+The code side is done: the repo can build a Google Play version, and the texts Play Console asks for are written. What's left needs your own Google account, money and signature, so those steps are yours. Nothing has been submitted or created on Google Play.
 
-1. **A Google Play developer account**, which has a one-time registration fee and identity verification.
-2. **Testing before release for new personal accounts:** Google requires new personal developer accounts to run a closed test with a minimum number of testers for a set period before the app can go to production ([Play Console Help: testing requirements for new personal developer accounts](https://support.google.com/googleplay/android-developer/answer/14151465)).
-3. **A proper release build:** an Android App Bundle (`.aab`) signed with a private upload key, not the debug key in this repo, with Play App Signing turned on.
-4. **The "see all apps" permission:** Play only allows `QUERY_ALL_PACKAGES` for apps whose core purpose needs it, and asks for a declaration in Play Console ([Play Console Help: use of the broad package visibility permission](https://support.google.com/googleplay/android-developer/answer/10158779)). A device and app manager may qualify, but Google decides. The fallback is to list only apps with a launcher icon, which needs no special permission.
-5. **A privacy policy and the Data safety form.** Easy here, since the app collects nothing and has no internet access, but both are required.
-6. **Store listing:** screenshots, icon, short and full description, and the content rating questionnaire.
-7. **Target API level:** Play requires new apps and updates to target a recent Android version. The app targets 36, which is current.
+### What's already in the repo
+
+- **A Play version of the app** (the `play` flavor, see [section 9](#two-versions-from-one-codebase)). It leaves out `QUERY_ALL_PACKAGES`, because Google Play only allows that permission for device search, antivirus, file manager and browser apps, and needs a declaration form for it ([Play policy](https://support.google.com/googleplay/android-developer/answer/10158779)). Without it there's **no permission declaration form to fill in**. The Apps list in the Play version shows every app with a launcher icon, which covers everything you'd normally open; background-only system apps don't appear.
+- **Upload-key signing** that keeps the key out of the repo, and a **Build Play bundle** workflow that produces the signed `.aab` file Google Play needs ([section 10](#10-how-the-github-build-works)).
+- **Ready-to-paste texts** in the `play/` folder:
+  - `play/PRIVACY.md`: privacy policy (the app collects nothing; put your contact email in it).
+  - `play/store-listing.md`: app name, short and full description, category, and the list of graphics to make.
+  - `play/data-safety.md`: answers for Play Console's App content forms (Data safety, ads, content rating, target audience, permissions).
+- **Up-to-date target:** the app targets Android 16 (API 36), which meets Google Play's target level rule, and it has no native code of its own, so Google's 16 KB memory page rule shouldn't affect it.
+
+### Your steps, in order
+
+**1. Decide the app's ID (2 minutes).** The app's ID is `dev.phonetaskmanager`. Once an app is on Google Play its ID can never change, and it must be unique on Play. If you'd like your own, like `dev.charan.phonetaskmanager`, say so before your first upload and it's a one-line change.
+
+**2. Make your upload key (5 minutes, on your computer).** This is the private key that proves uploads come from you. Run this in a terminal (on Windows, `keytool` is in Android Studio's `jbr\bin` folder, for example `"C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe"`):
+
+```
+keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+```
+
+It asks for a password and your name. Keep `upload.jks` and its password somewhere safe (a password manager and a backup). **Never put it in the repo.** If you ever lose it, Play Console support can reset the upload key, because Google holds the real app signing key (Play App Signing).
+
+**3. Add it to GitHub as secrets (5 minutes).** First turn the file into text:
+
+- Mac: `base64 -i upload.jks | pbcopy` (copies it)
+- Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("upload.jks")) | Set-Clipboard`
+
+Then on GitHub open this repo's **Settings > Secrets and variables > Actions > New repository secret** and add four secrets:
+
+| Name | Value |
+|---|---|
+| `PTM_UPLOAD_KEYSTORE_BASE64` | the text you just copied |
+| `PTM_UPLOAD_STORE_PASSWORD` | the keystore password |
+| `PTM_UPLOAD_KEY_ALIAS` | `upload` |
+| `PTM_UPLOAD_KEY_PASSWORD` | the key password (the same as the keystore password unless you chose another) |
+
+**4. Build the Play bundle (5 minutes).** Open **Actions > Build Play bundle > Run workflow**. When it finishes, download **phone-task-manager-play-bundle** from the run's page; it's a zip holding `app-play-release.aab`.
+
+**5. Open a Google Play developer account (from a day to a few days).** Sign up at Google Play Console as a **personal** account. Google currently charges a one-time registration fee and asks you to verify your identity, so this is a payment and a declaration only you can make.
+
+**6. Create the app in Play Console.** **Create app**: name *Phone Task Manager*, default language, **App**, **Free**, and accept the declarations.
+
+**7. Put the privacy policy online.** Play needs a public web address for it. Keep this repo private (it holds the sideload signing key), so host the text of `play/PRIVACY.md` somewhere else, for example a free Google Sites page or a public GitHub Gist, after adding your contact email.
+
+**8. Fill in App content and the store listing.** Use `play/data-safety.md` for the forms and `play/store-listing.md` for the listing. You'll need a 512 × 512 icon, a 1024 × 500 feature graphic, and at least two phone screenshots, which you can take on your phone.
+
+**9. Run the closed test (at least 14 days).** Google requires personal developer accounts created after November 13, 2023 to run a closed test with **at least 12 testers who stay opted in for 14 days in a row** before going to production ([Play Console Help](https://support.google.com/googleplay/android-developer/answer/14151465)). In **Test and release > Testing > Closed testing**, create a track, upload the `.aab`, add your testers' Google account emails, and send them the opt-in link. A tester who opts out and rejoins restarts their 14 days.
+
+**10. Apply for production.** After the 14 days, go to **Dashboard > Apply for production** and answer the questions about your test, the app and its readiness. Google says review usually takes 7 days or less.
+
+**11. Publish.** Run **Build Play bundle** again (it gets a higher version code automatically), upload the new `.aab` to **Production**, and send it for review.
+
+### Good to know
+
+- **Play and sideload copies can't be swapped in place.** They're signed with different keys, so to switch your phone to the Play version, uninstall the sideloaded app first (this clears its History and alert settings).
+- **No "restricted settings" step on Play.** A copy installed from Google Play doesn't trigger it; Usage Access turns on directly.
+- **Usage Access on Play:** Google Play has no declaration form for it today. The store listing explains what it's for, and the app asks for it only when you tap the button, which is what reviewers look for.
+- **Google's rules change.** Check Play Console's own checklist as you go; it shows exactly what's still missing.
 
 ---
 
@@ -402,12 +525,13 @@ An iPhone version would have to be written from scratch in Swift and could show 
 
 ## 17. Known limits and what hasn't been tested on a real phone
 
-The app compiles and its unit tests pass on every GitHub build, and version 2.0 has been installed and used on a real phone. These parts depend on the phone and haven't been checked on a device yet:
+The app compiles and its unit tests pass on every GitHub build, and version 2.0 has been installed and used on a real phone. The Play bundle has been built unsigned on GitHub, but never signed with an upload key or uploaded to Play Console. These parts depend on the phone and haven't been checked on a device yet:
 
 - **Widget:** how it looks on different launchers and sizes, and how often the launcher actually refreshes it.
 - **Alert timing** under Doze when the phone is idle with the screen off, and on makers with aggressive battery saving.
 - **The notification permission flow** on Android 13 and newer.
 - **History** collected over a full day with the app closed.
+- **Export:** which apps appear in the share sheet for a CSV file, and how each one handles it.
 - **Phone makers that block readings:** some Samsung, Xiaomi and Huawei builds hide CPU speeds or thermal sensors; those cards then show a dash or "not available".
 - **Battery current:** some phones report µA, some mA, and some flip the sign. The app normalises this, but it may be off on some models.
 - Wi-Fi name with location on, mobile data numbers on Android 8 and 9, and the storage speed test on SD cards.
@@ -417,6 +541,11 @@ If something looks wrong, note the phone model, Android version and what you saw
 ---
 
 ## 18. Version history
+
+**2.2** (December 2026)
+- **Export:** share or save your History as a spreadsheet file (CSV) with a short summary, through Android's share sheet or file picker. Still no internet permission.
+- **Play-ready build:** a separate Google Play version without the all-apps permission, upload-key signing kept out of the repo, a workflow that builds the signed bundle, and ready-to-paste Play Console texts in `play/`.
+- **Restricted settings help:** the Usage Access card explains Android's "Allow restricted settings" step and opens App info for you.
 
 **2.1** (December 2026)
 - **History page:** battery, temperature, data (Wi-Fi vs mobile) and memory for today or the past 7 days, collected in the background.

@@ -133,7 +133,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Called with each live sample while the app is on screen: saves a History reading every few minutes
-     * and keeps the home screen widget fresh about once a minute.
+     * and keeps the home screen widget fresh every 15 seconds.
      */
     fun onSample(p: PerfState) {
         if (!p.ready) return
@@ -147,7 +147,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
-        if (now - lastWidgetMs >= 60_000L) {
+        if (now - lastWidgetMs >= WIDGET_LIVE_MS) {
             lastWidgetMs = now
             viewModelScope.launch(Dispatchers.IO) {
                 if (PulseWidget.hasWidgets(app)) {
@@ -278,6 +278,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val DAY = 24L * 60 * 60 * 1000
+        /** How often the widget is redrawn from the live numbers while the app is open. */
+        const val WIDGET_LIVE_MS = 15_000L
 
         fun startOfToday(): Long = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)

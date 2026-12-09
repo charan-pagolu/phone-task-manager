@@ -11,4 +11,12 @@
         android:contentDescription="@string/widget_description"
         android:scaleType="fitXY"
         android:src="@drawable/widget_preview" />
+
+    <!-- Tap target over the refresh mark and time in the top-right corner. The rest of the widget opens the app. -->
+    <FrameLayout
+        android:id="@+id/widget_refresh"
+        android:layout_width="120dp"
+        android:layout_height="44dp"
+        android:layout_gravity="top|end"
+        android:contentDescription="@string/widget_refresh" />
 </FrameLayout>

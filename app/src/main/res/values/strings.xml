@@ -3,4 +3,5 @@
     <string name="app_name">Phone Task Manager</string>
     <string name="widget_name">Phone at a glance</string>
     <string name="widget_description">Battery, memory and storage rings</string>
+    <string name="widget_refresh">Refresh now</string>
 </resources>

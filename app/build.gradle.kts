@@ -15,8 +15,8 @@ android {
         minSdk = 26          // Android 8.0 and newer
         targetSdk = 36
         // Google Play needs a higher number for every upload; the Play workflow sets PTM_VERSION_CODE.
-        versionCode = System.getenv("PTM_VERSION_CODE")?.toIntOrNull() ?: 4
-        versionName = "2.2"
+        versionCode = System.getenv("PTM_VERSION_CODE")?.toIntOrNull() ?: 5
+        versionName = "2.3"
     }
 
     signingConfigs {

@@ -42,45 +42,87 @@ data class WidgetData(
 
 /**
  * Home screen widget: battery, memory and storage rings in the app's own look.
- * Android lets widgets refresh only now and then, so it updates every 15 minutes, every minute or so
- * while the app is open, and right away when you tap it.
+ * Android lets widgets refresh only now and then, so it reads the phone fresh whenever Android asks it to
+ * redraw, every 15 minutes in the background, every few minutes while plugged in, as soon as a charger
+ * goes in, every 15 seconds while the app is open, and right away when you tap the refresh mark.
  */
 class PulseWidget : AppWidgetProvider() {
 
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        Background.ensureScheduled(context)
-        val last = lastData
-        if (last != null) {
-            ids.forEach { draw(context, manager, it, last) }
-        } else {
-            // First placement: read the phone off the main thread, then draw.
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_REFRESH) {
             val pending = goAsync()
             thread {
-                runCatching { Background.runCheck(context) }
-                pending.finish()
+                try {
+                    // Show the tap landed for a moment, then read the phone and draw the fresh numbers.
+                    lastData?.let {
+                        drawAll(context, it, refreshing = true)
+                        Thread.sleep(350)
+                    }
+                    runCatching { Background.refreshWidget(context) }
+                    runCatching { Background.ensureScheduled(context) }
+                } finally {
+                    pending.finish()
+                }
             }
+            return
         }
+        super.onReceive(context, intent)
+    }
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        // Android calls this when the widget is placed, every 30 minutes, and when the launcher asks for
+        // a redraw. Always read the phone fresh: the numbers kept in memory may be hours old.
+        refreshAsync(context)
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle) {
+        // Resized: redraw at the new size straight away, then with fresh numbers.
         lastData?.let { draw(context, manager, id, it) }
+        refreshAsync(context)
     }
 
     override fun onEnabled(context: Context) {
         Background.ensureScheduled(context)
     }
 
+    private fun refreshAsync(context: Context) {
+        val pending = goAsync()
+        thread {
+            try {
+                runCatching { Background.refreshWidget(context) }
+                runCatching { Background.ensureScheduled(context) }
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
     companion object {
+        const val ACTION_REFRESH = "dev.phonetaskmanager.widget.REFRESH"
+
         @Volatile private var lastData: WidgetData? = null
+
+        /** How old the numbers on the widget are, or null if it hasn't drawn since the app started. */
+        fun ageMs(): Long? = lastData?.let { System.currentTimeMillis() - it.updatedMs }
+
+        /** The battery level and charging state the widget shows now, to skip redraws that change nothing. */
+        fun shownBattery(): Pair<Int, Boolean>? = lastData?.let { it.batteryPct to it.charging }
 
         fun hasWidgets(context: Context): Boolean =
             AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, PulseWidget::class.java)).isNotEmpty()
 
         fun update(context: Context, data: WidgetData) {
+            // Never let an older reading overwrite a newer one (two refreshes can finish out of order).
+            val prev = lastData
+            if (prev != null && data.updatedMs < prev.updatedMs) return
             lastData = data
+            drawAll(context, data)
+        }
+
+        private fun drawAll(context: Context, data: WidgetData, refreshing: Boolean = false) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, PulseWidget::class.java))
-            ids.forEach { draw(context, manager, it, data) }
+            ids.forEach { draw(context, manager, it, data, refreshing) }
         }
 
         /** Shows Android's "Add to home screen" prompt for the widget, where the launcher supports it. */
@@ -91,7 +133,7 @@ class PulseWidget : AppWidgetProvider() {
                 .getOrDefault(false)
         }
 
-        private fun draw(context: Context, manager: AppWidgetManager, id: Int, data: WidgetData) {
+        private fun draw(context: Context, manager: AppWidgetManager, id: Int, data: WidgetData, refreshing: Boolean = false) {
             val opts = manager.getAppWidgetOptions(id)
             val portrait = context.resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
             var wDp = if (portrait) opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) else opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
@@ -101,7 +143,7 @@ class PulseWidget : AppWidgetProvider() {
             val density = context.resources.displayMetrics.density
             // Keep the picture small enough for Android's widget memory limit.
             val scale = min(density, 2.75f)
-            val bmp = WidgetPainter.paint(wDp * scale, hDp * scale, scale, data, DateFormat.is24HourFormat(context))
+            val bmp = WidgetPainter.paint(wDp * scale, hDp * scale, scale, data, DateFormat.is24HourFormat(context), refreshing)
 
             val views = RemoteViews(context.packageName, R.layout.widget_pulse)
             views.setImageViewBitmap(R.id.widget_image, bmp)
@@ -112,6 +154,20 @@ class PulseWidget : AppWidgetProvider() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             views.setOnClickPendingIntent(R.id.widget_root, open)
+            // The top-right corner, where the time and the refresh mark are drawn, refreshes instead of opening the app.
+            // A short widget has no header row, so there the whole widget opens the app (which refreshes it).
+            if (WidgetPainter.isCompact(hDp * scale, scale)) {
+                views.setViewVisibility(R.id.widget_refresh, android.view.View.GONE)
+            } else {
+                views.setViewVisibility(R.id.widget_refresh, android.view.View.VISIBLE)
+                val refresh = PendingIntent.getBroadcast(
+                    context,
+                    1,
+                    Intent(context, PulseWidget::class.java).setAction(ACTION_REFRESH),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                views.setOnClickPendingIntent(R.id.widget_refresh, refresh)
+            }
             runCatching { manager.updateAppWidget(id, views) }
         }
     }
@@ -132,7 +188,12 @@ object WidgetPainter {
     private val MEMORY = intArrayOf(Color.parseColor("#FF8B5CF6"), Color.parseColor("#FFD08CFF"))
     private val STORAGE = intArrayOf(Color.parseColor("#FF10B981"), Color.parseColor("#FF5EEAD4"))
 
-    fun paint(wPx: Float, hPx: Float, dp: Float, d: WidgetData, is24h: Boolean): Bitmap {
+    private val ACCENT = Color.parseColor("#FF5EEAD4")
+
+    /** A short widget has no header row (no time, no refresh mark). */
+    fun isCompact(hPx: Float, dp: Float): Boolean = hPx < 96 * dp
+
+    fun paint(wPx: Float, hPx: Float, dp: Float, d: WidgetData, is24h: Boolean, refreshing: Boolean = false): Bitmap {
         val w = wPx.toInt().coerceAtLeast(1)
         val h = hPx.toInt().coerceAtLeast(1)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -165,17 +226,28 @@ object WidgetPainter {
         })
 
         val pad = 14f * dp
-        val compact = h < 96 * dp
+        val compact = isCompact(h.toFloat(), dp)
         val headerH = if (compact) 0f else 22f * dp
 
         if (!compact) {
             val label = textPaint(11f * dp, MUTED, bold = true).apply { letterSpacing = 0.12f }
             c.drawText("PHONE", pad + 4 * dp, pad + 10 * dp, label)
             val time = DateFormat.format(if (is24h) "HH:mm" else "h:mm a", Date(d.updatedMs)).toString()
-            val tp = textPaint(11f * dp, MUTED)
+            val tp = textPaint(11f * dp, if (refreshing) ACCENT else MUTED)
             tp.textAlign = Paint.Align.RIGHT
-            val temp = d.tempC?.let { String.format(Locale.US, "%.0f°C  ·  ", it) } ?: ""
-            c.drawText(temp + time, w - pad - 4 * dp, pad + 10 * dp, tp)
+            // Refresh mark in the top-right corner, with the time of the reading to its left.
+            val iconR = 5.5f * dp
+            val iconCx = w - pad - 2 * dp - iconR
+            val iconCy = pad + 6 * dp
+            drawRefresh(c, iconCx, iconCy, iconR, if (refreshing) ACCENT else TEXT2, dp)
+            val wide = w >= 240 * dp
+            val stamp = when {
+                refreshing -> "Refreshing…"
+                wide -> "Updated $time"
+                else -> time
+            }
+            val temp = if (wide && !refreshing) d.tempC?.let { String.format(Locale.US, "%.0f°C  ·  ", it) } ?: "" else ""
+            c.drawText(temp + stamp, iconCx - iconR - 6 * dp, pad + 10 * dp, tp)
         }
 
         val battTone = if (d.batteryPct in 0..15 && !d.charging) BATTERY_LOW else BATTERY
@@ -272,6 +344,29 @@ object WidgetPainter {
             this.shader = shader
         }
         c.drawArc(oval, start, sweep, false, arc)
+    }
+
+    /** A circular arrow: the refresh mark. */
+    private fun drawRefresh(c: Canvas, cx: Float, cy: Float, r: Float, color: Int, dp: Float) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.5f * dp
+            strokeCap = Paint.Cap.ROUND
+            this.color = color
+        }
+        val oval = RectF(cx - r, cy - r, cx + r, cy + r)
+        c.drawArc(oval, -60f, 290f, false, p)
+        // Arrowhead at the arc's start (top right), pointing clockwise.
+        val a = Math.toRadians(-60.0)
+        val ex = cx + r * kotlin.math.cos(a).toFloat()
+        val ey = cy + r * kotlin.math.sin(a).toFloat()
+        val head = Path().apply {
+            moveTo(ex + 2.6f * dp, ey - 0.4f * dp)
+            lineTo(ex - 0.2f * dp, ey - 2.4f * dp)
+            lineTo(ex - 0.6f * dp, ey + 1.6f * dp)
+            close()
+        }
+        c.drawPath(head, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.FILL })
     }
 
     private fun drawBolt(c: Canvas, cx: Float, cy: Float, s: Float, color: Int) {

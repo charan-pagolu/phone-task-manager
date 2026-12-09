@@ -2,6 +2,7 @@ package dev.phonetaskmanager.ui
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.os.Build
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -616,7 +617,31 @@ fun UsageAccessCard(what: String, modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(16.dp))
         PillButton("Turn on Usage Access", onClick = { openUsageAccessSettings(context) }, tone = Accent.Apps)
+        if (remember { needsRestrictedSettings(context) }) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Switch greyed out, or a \"Restricted setting\" message? Android 13 and newer does that for apps " +
+                    "installed outside an app store. Open App info, tap ⋮ (top right) and choose Allow restricted settings, " +
+                    "confirm with your PIN or fingerprint, then come back and turn Usage Access on.",
+                style = Type.BodySmall,
+                color = p.textMuted,
+            )
+            Spacer(Modifier.height(10.dp))
+            PillButton("Open App info", onClick = { openAppInfo(context, context.packageName) }, tone = Accent.Apps, primary = false)
+        }
     }
+}
+
+/**
+ * True on Android 13+ when this app wasn't installed by an app store, which is when Android
+ * may ask you to "Allow restricted settings" before Usage Access can be turned on.
+ */
+fun needsRestrictedSettings(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < 33) return false
+    val installer = runCatching {
+        context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
+    }.getOrNull()
+    return installer == null || installer !in setOf("com.android.vending", "com.sec.android.app.samsungapps")
 }
 
 /** Centered empty or waiting state. */

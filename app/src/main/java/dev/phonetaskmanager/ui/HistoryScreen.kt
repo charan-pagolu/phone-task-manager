@@ -362,6 +362,8 @@ fun HistoryPage(t: TrendState, onRange: (TrendRange) -> Unit) {
         )
     }
 
+    ExportPanel(t, Modifier.enter(5))
+
     Callout(
         "Saved about every 15 minutes with the app closed, and every few minutes while it's open. " +
             "Android sometimes spaces readings out when the phone sits idle; those show as breaks in the line. " +

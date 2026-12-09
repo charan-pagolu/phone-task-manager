@@ -14,8 +14,9 @@ android {
         applicationId = "dev.phonetaskmanager"
         minSdk = 26          // Android 8.0 and newer
         targetSdk = 36
-        versionCode = 3
-        versionName = "2.1"
+        // Google Play needs a higher number for every upload; the Play workflow sets PTM_VERSION_CODE.
+        versionCode = System.getenv("PTM_VERSION_CODE")?.toIntOrNull() ?: 4
+        versionName = "2.2"
     }
 
     signingConfigs {
@@ -26,13 +27,40 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // Your own private upload key for Google Play. It never goes in the repo: the Play workflow
+        // writes it from GitHub secrets (or set these variables yourself to build on your computer).
+        val uploadStore = System.getenv("PTM_UPLOAD_STORE_FILE")
+        if (!uploadStore.isNullOrBlank()) {
+            create("upload") {
+                storeFile = file(uploadStore)
+                storePassword = System.getenv("PTM_UPLOAD_STORE_PASSWORD")
+                keyAlias = System.getenv("PTM_UPLOAD_KEY_ALIAS")
+                keyPassword = System.getenv("PTM_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
+
+    // Two versions of the app from the same code:
+    //  sideload - the APK on the Releases page, with the full app list.
+    //  play     - the Google Play build: no QUERY_ALL_PACKAGES, signed with your upload key.
+    flavorDimensions += "store"
+    productFlavors {
+        create("sideload") {
+            dimension = "store"
+            isDefault = true
+            signingConfig = signingConfigs.getByName("debug")
+        }
+        create("play") {
+            dimension = "store"
+            signingConfig = signingConfigs.findByName("upload")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Personal sideload build: sign release with the debug key so it installs without extra setup.
-            signingConfig = signingConfigs.getByName("debug")
+            // No signing config here, so each flavor's own key is used for release builds.
+            signingConfig = null
         }
     }
 

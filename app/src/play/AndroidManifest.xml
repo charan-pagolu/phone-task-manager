@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Play Store build only. Google Play allows QUERY_ALL_PACKAGES only for a few kinds of app
+  (device search, antivirus, file managers, browsers), so the Play build leaves it out.
+  The Apps list then shows every app with a launcher icon, through the <queries> block in the main manifest.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:node="remove" />
+</manifest>

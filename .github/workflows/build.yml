@@ -20,22 +20,23 @@ jobs:
           java-version: '21'
 
       # GitHub's Ubuntu runners come with the Android SDK preinstalled (ANDROID_HOME).
+      # Tests, the sideload APK, and an unsigned Play bundle (to prove the Play build still compiles).
       - name: Build
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+          ./gradlew --no-daemon testSideloadDebugUnitTest assembleSideloadDebug bundlePlayRelease
 
       - uses: actions/upload-artifact@v4
         with:
           name: phone-task-manager-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/sideload/debug/app-sideload-debug.apk
 
       # Also put the APK on the repo's Releases page, so it downloads straight to a phone.
       - name: Publish to Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk PhoneTaskManager.apk
+          cp app/build/outputs/apk/sideload/debug/app-sideload-debug.apk PhoneTaskManager.apk
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest PhoneTaskManager.apk \
             --title "Phone Task Manager (latest build)" \

@@ -1,94 +1,434 @@
 # Phone Task Manager
 
-An Android app that works like Windows Task Manager for your phone. It shows live CPU, memory, network, battery, storage and temperature graphs, the apps that are running and recently active, app history, storage, every sensor, and full device details.
+**Windows Task Manager, for your Android phone.** Live CPU, memory, network, battery, storage and temperature graphs, the apps that are running and recently active, screen time and data use per app, storage and a disk speed test, every sensor, full device details, a home screen widget, battery alerts and a week of history.
 
-Everything stays on the phone. The app has no internet permission, so it cannot send anything anywhere.
+- **Private by design.** The app has no internet permission, so it cannot send anything anywhere. Everything it reads stays on the phone.
+- **Works on Android 8.0 (API 26) and newer**, phones and tablets, light or dark mode.
+- **Current version: 2.1** (version code 3).
 
-Works on Android 8.0 (API 26) and newer.
+---
 
-## Tabs
+## Contents
 
-| Tab | What it shows |
-|---|---|
-| **Performance** | Live graphs for CPU (per-core speeds), Memory, Network (download/upload speed), Battery (level, current, temperature), Storage and Thermal. Tap a tile to see its details. |
-| **Processes** | Apps on screen now, apps running a foreground service and apps used in the last 15 minutes, followed by every installed app. Search, filter (your apps, system, all) and sort by name, size, screen time, data or last used. Tap an app to open it, open its App info page (to force stop it), or uninstall it. |
-| **App history** | Screen time, number of opens and Wi-Fi/mobile data per app for today, 7 days or 30 days, plus unlock count. |
-| **Storage** | Used vs free space, apps vs other files, cache you can clear, a read/write speed test, and the 25 biggest apps. |
-| **Sensors** | Every sensor the phone has, with live readings. |
-| **Details** | Device, Android version, processor, memory, display, cameras, graphics, security and language, plus every hardware feature the system reports. |
+1. [Install it on your phone](#1-install-it-on-your-phone)
+2. [First run: the one permission worth giving](#2-first-run-the-one-permission-worth-giving)
+3. [A tour of every screen](#3-a-tour-of-every-screen)
+4. [History](#4-history)
+5. [Battery alerts](#5-battery-alerts)
+6. [Home screen widget](#6-home-screen-widget)
+7. [Permissions, and why each one is there](#7-permissions-and-why-each-one-is-there)
+8. [What Android hides from apps (and what the app does instead)](#8-what-android-hides-from-apps-and-what-the-app-does-instead)
+9. [Build it yourself](#9-build-it-yourself)
+10. [How the GitHub build works](#10-how-the-github-build-works)
+11. [How the app works inside](#11-how-the-app-works-inside)
+12. [Project layout](#12-project-layout)
+13. [Tests](#13-tests)
+14. [The signing key](#14-the-signing-key)
+15. [Could it go on Google Play?](#15-could-it-go-on-google-play)
+16. [Could it run on an iPhone?](#16-could-it-run-on-an-iphone)
+17. [Known limits and what hasn't been tested on a real phone](#17-known-limits-and-what-hasnt-been-tested-on-a-real-phone)
+18. [Version history](#18-version-history)
 
-The ⓘ button at the top explains what needs permission and what Android hides. The speed menu sets how often graphs update (High 0.5 s, Normal 1 s, Low 4 s, Paused).
+---
 
-## Build it
+## 1. Install it on your phone
 
-You need **Android Studio** (any 2025 or newer version; tested config targets Android Studio with JDK 17 or 21).
+Every push to `main` builds the app on GitHub and puts the newest APK on this repo's **Releases** page, under the release called **latest**.
 
-1. Unzip `PhoneTaskManager.zip`.
-2. In Android Studio, choose **File > Open** and pick the `PhoneTaskManager` folder.
-3. Let it sync. The first sync downloads Gradle 8.14.3, the Android Gradle Plugin 8.11.1 and Android SDK 36. If Studio asks to install SDK Platform 36 or Build Tools, accept.
-4. Choose **Build > Build App Bundle(s) / APK(s) > Build APK(s)**.
-5. The APK is at `app/build/outputs/apk/debug/app-debug.apk`. Studio shows a "locate" link when it finishes.
+1. On the phone, open this repository on GitHub (signed in, since the repo is private) and go to **Releases > Phone Task Manager (latest build)**.
+2. Tap **PhoneTaskManager.apk** to download it.
+3. Open the downloaded file. Android will say your browser (or Files app) isn't allowed to install apps. Tap **Settings**, turn on **Allow from this source**, and go back.
+4. Tap **Install**. Google Play Protect may warn that it doesn't know the app, because it didn't come from the Play Store. Choose **Install anyway** (on some phones it's under **More details**).
 
-From a terminal instead (with the Android SDK installed and `ANDROID_HOME` set):
+**Updating:** download the new APK the same way and install it over the old one. Your settings, alerts and history are kept.
 
-```
-gradlew assembleDebug
-```
+**Coming from version 1.0?** Uninstall 1.0 once first. Version 2.0 switched to a fixed signing key (see [section 14](#14-the-signing-key)), and Android won't install an app over one signed with a different key. From 2.0 on, every build installs over the last.
 
-On Windows that's `gradlew.bat assembleDebug`.
+**Other ways to install:**
 
-To run the logic tests: `gradlew testDebugUnitTest`.
+- **USB from Android Studio:** turn on Developer options and USB debugging on the phone, plug it in, open the project and press **Run**.
+- **adb:** `adb install -r PhoneTaskManager.apk`.
 
-### Or build it on GitHub
+---
 
-`.github/workflows/build.yml` builds the APK on GitHub's servers. Put the project in a GitHub repository (private is fine), open the **Actions** tab, run **Build debug APK**, and download the `phone-task-manager-debug` artifact.
+## 2. First run: the one permission worth giving
 
-## Install it on the phone
+Most of the app works with no permissions at all. The one that unlocks the most is **Usage Access**, which Android only lets you turn on in Settings, not from a pop-up.
 
-- **USB:** turn on Developer options and USB debugging, plug the phone in, and press **Run** in Android Studio.
-- **Copy the APK:** send `app-debug.apk` to the phone and open it. Android will ask you to allow installs from that app (Files, Drive, etc.). Allow it once.
+- Wherever a screen needs it, you'll see a card with a **Grant** button. It opens Android's Usage Access page.
+- Find **Phone Task Manager** in the list and turn on **Permit usage access**, then come back. The app picks it up straight away.
 
-## Permissions
+Without it you still get live CPU, memory, battery, network, storage totals, sensors, device details and the installed app list. With it you also get which apps are running, screen time, app opens, unlocks, per-app storage size and per-app data use.
 
-| Permission | Needed for | How to give it |
+---
+
+## 3. A tour of every screen
+
+The app uses its own dark-first design called **Pulse**: layered cards, one colour per resource (CPU, memory, network, battery, storage, thermal, apps), ring gauges, live graphs, animated numbers and a floating bottom bar with five tabs. It follows the phone's light or dark mode.
+
+Graphs everywhere can be **dragged on** to read a past value; a marker and a label follow your finger.
+
+### Overview
+
+The home tab, like Task Manager's Performance tab.
+
+- **Header:** two ring gauges for CPU and memory, plus live download and upload speed.
+- **Live pill:** sets how often everything refreshes, like Task Manager's *View > Update speed*: **High (0.5 s)**, **Normal (1 s)**, **Low (4 s)** or **Paused**. A pulsing dot shows it's live.
+- **Bell button:** opens [Battery alerts](#5-battery-alerts).
+- **ⓘ button:** explains what needs a permission and what Android hides.
+- **Resource cards:** CPU, Memory, Network, Battery, Storage and Thermal, each with its current value and a small live graph. Tap one for its full page:
+  - **CPU:** big live graph, speed and core count tiles, top speed, and a per-core heat map showing how fast each core is running against its range.
+  - **Memory:** live graph, used / available / total, memory status, and a bar showing how memory is split.
+  - **Network:** download and upload graphs, totals since boot, connection type, and Wi-Fi details (signal in dBm and bars, link speed, frequency and band, and the network name if you allow location).
+  - **Battery:** a charge ring, charging state and source, health, voltage, temperature, and a live graph of the current flowing in or out.
+  - **Storage:** used and free space with a link to the Storage tab.
+  - **Thermal:** Android's thermal status and headroom, and every temperature sensor the phone lets apps read.
+- **Today card:** battery used and charged today, data used and a small chart. Tap it for [History](#4-history).
+- **Widget card:** an **Add** button that puts the [home screen widget](#6-home-screen-widget) on your home screen.
+
+### Apps
+
+Like Task Manager's Processes and App history tabs.
+
+- **Active now:** apps on screen, running a background service, or used in the last 15 minutes, each with a status chip. Needs Usage Access.
+- **Every installed app** below that, with:
+  - a **search** box,
+  - a filter: **Your apps**, **System** or **All**,
+  - sort chips: **Name**, **Size**, **Screen time**, **Data · 30d** or **Recent** (the last four need Usage Access).
+- **Tap an app** for its sheet: **Open**, **App info** (where Android's **Force stop** button lives), **Uninstall**, screen time, data used, a storage breakdown (app, data, cache) and details like version, install date and target Android version.
+
+### Activity
+
+Screen time, like Digital Wellbeing but in Task Manager style. Needs Usage Access.
+
+- Pick **Today**, **7 days** or **30 days**.
+- A stacked bar shows the top 5 apps' share of your screen time, with totals for screen time, unlocks and data.
+- Below it, every app ranked by **screen time** or by **data**.
+
+### Storage
+
+- A donut of **apps and their data**, **other** and **free** space.
+- Tiles for free, used, clearable cache and the number of apps measured.
+- A **speed test**: writes and reads a temporary test file in the app's own folder and shows write and read speed in MB/s on two gauges. The file is deleted afterwards.
+- **Volumes:** shown when the phone has an SD card or USB drive as well as internal storage.
+- **Largest apps:** the 20 biggest apps by total size.
+
+### Device
+
+- **Specs:** device and maker, Android version and security patch, processor, memory, display, cameras, graphics, security (such as storage encryption), supported features and uptime. **Long-press any row to copy it.**
+- **Sensors:** every sensor on the phone, each with a live mini oscilloscope of its readings.
+
+---
+
+## 4. History
+
+Open it from the **Today** card on Overview. It answers "what happened today?" and "how does today compare with the week?".
+
+- Switch between **Today** and **7 days**.
+- **Battery level** over time, with the stretches when the phone was charging shaded, plus battery used, battery charged and how fast it drains per hour when unplugged.
+- **Battery temperature** over time, with the peak and average.
+- **Data used**, as bars per hour (Today) or per day (7 days), split into Wi-Fi and mobile.
+- **Memory used** over time.
+
+**How the readings are collected:**
+
+- While the app is open, a reading is saved about every 4.5 minutes.
+- With the app closed, a background check saves one about every 15 minutes (Android may space these out when the phone is idle; see [section 8](#8-what-android-hides-from-apps-and-what-the-app-does-instead)).
+- Readings are kept for about 8 days in a small file in the app's private storage (`history.csv`). Older ones are trimmed automatically. Nothing leaves the phone.
+- If the phone was off or Android skipped checks for a while, the graphs show a gap instead of drawing a misleading line across it.
+- Data counters reset when the phone restarts; the app notices the reset and doesn't count it as a huge spike.
+- History starts from the day you install 2.1, so the 7-day view fills up over the first week.
+
+---
+
+## 5. Battery alerts
+
+Tap the **bell** on Overview. Three alerts, each with its own switch and slider:
+
+| Alert | Range | What it does |
 |---|---|---|
-| None | CPU speeds, memory, battery, network speed, storage totals, sensors, device details, installed apps list | Works right away |
-| **Usage Access** | Which apps are running or were used recently, screen time, app opens, unlocks, per-app storage size, per-app data use, data used this month | The app shows a **Grant** button that opens the settings page. Find Phone Task Manager and turn it on. |
-| Location (optional) | Showing the Wi-Fi network name. Android hides the name without it. | Tap **Show Wi-Fi name** on the Network panel. |
+| **Charge limit** | 50–100% | Tells you when the battery reaches your level while charging, so you can unplug and reduce wear. |
+| **Low battery** | 5–50% | Tells you when the battery drops to your level and it's not charging. |
+| **Battery heat** | 35–50 °C | Tells you when the battery gets hotter than your limit. |
 
-The app lists all installed apps (`QUERY_ALL_PACKAGES`) so the Processes tab is complete. This is fine for a personal sideloaded app; the Play Store would ask for a justification.
+- **Test alert** sends a sample notification so you can see how it looks.
+- On **Android 13 and newer**, the first time you switch an alert on, Android asks for permission to show notifications. If you said no, the sheet shows a card that takes you to the setting.
 
-## What Android hides from normal apps
+**How the alerts decide when to fire** (so they don't nag):
+
+- Each alert fires **once per crossing**. The charge alert fires when the level reaches your limit while charging, then waits until you unplug before it can fire again. The low alert re-arms once the battery is back above your level or you plug in.
+- The heat alert re-arms only after the battery cools 3 °C below your limit, and won't repeat within 30 minutes.
+
+**How often they check:** every 15 minutes normally, and more often when an alert is close: every 1–5 minutes as the battery nears your charge limit, every 5 minutes near the low level, and every 3 minutes near the heat limit. Android decides the exact timing, so an alert can arrive a few minutes late, especially when the phone is idle with the screen off.
+
+---
+
+## 6. Home screen widget
+
+**Phone at a glance:** battery, memory and storage as three rings, a bolt when charging, battery temperature, and the time it last refreshed.
+
+- **Add it:** tap **Add** on the widget card on Overview (Android asks where to place it), or long-press your home screen, choose **Widgets** and find **Phone Task Manager**.
+- **Resize it:** it starts at 4×2 and can be resized; at small heights it switches to a compact layout.
+- **Tap it** to open the app.
+- **Refreshes:** about every 15 minutes in the background, and about once a minute while the app is open. Android may space background refreshes out when the phone is idle.
+
+---
+
+## 7. Permissions, and why each one is there
+
+| Permission | Why | When you're asked |
+|---|---|---|
+| *(none)* | CPU speeds, memory, battery, network speed, storage totals, sensors, device details, the installed app list | Never; works right away |
+| **Usage Access** (`PACKAGE_USAGE_STATS`) | Which apps are running or were used recently, screen time, app opens, unlocks, per-app storage size, per-app data use, data used this month | You turn it on in Settings via the **Grant** button |
+| **See all apps** (`QUERY_ALL_PACKAGES`) | Since Android 11, apps only see a few other apps unless they declare this. Needed so the Apps list is complete. | Granted at install |
+| **Network and Wi-Fi state** | Connection type, Wi-Fi signal, link speed and frequency | Granted at install |
+| **Location** (optional) | Android hides the Wi-Fi network's name from apps without location access. Used for nothing else. | Only if you tap **Show Wi-Fi name** on the Network page |
+| **Notifications** (`POST_NOTIFICATIONS`) | Battery alerts | Android 13+ asks when you first switch an alert on |
+| **Request uninstall** (`REQUEST_DELETE_PACKAGES`) | Lets the **Uninstall** button open Android's own uninstall prompt. You still confirm every uninstall. | Granted at install |
+
+There is **no internet permission**, and backups are turned off (`allowBackup="false"`), so the app's data never leaves the phone.
+
+---
+
+## 8. What Android hides from apps (and what the app does instead)
 
 Since Android 7 and 8, apps without root can't see some things Windows Task Manager shows. The app is built around these limits and says so where it matters.
 
-- **Other apps' CPU and memory use.** Hidden. The Processes tab shows activity (on screen, service running, last used, screen time) instead of CPU % per app.
-- **Total CPU usage %.** `/proc/stat` is blocked since Android 8. The CPU graph shows an **estimate** based on how fast each core is running compared with its range. It's marked as an estimate in the app. On the few phones that still allow `/proc/stat`, the real number is used.
-- **A live list of running processes.** Hidden. "Running" is worked out from usage events, which needs Usage Access.
-- **Ending other apps.** Not allowed. The app opens each app's App info page, where you can press **Force stop**.
-- **Disk activity (reads/writes per second).** Not exposed. The Storage tab has a speed test instead.
-- **Detailed temperatures.** Many phones block the thermal sensors. The app uses Android's thermal status and headroom (Android 10/11 and newer) and shows the raw sensors where the phone allows it.
-- **GPU usage.** Not exposed.
+| Hidden from apps | What the app shows instead |
+|---|---|
+| **Other apps' CPU and memory use** | Activity per app: on screen, service running, last used, screen time. |
+| **Total CPU usage %** (`/proc/stat` is blocked since Android 8) | An **estimate** from how fast each core is running compared with its range. It's labelled as an estimate. On the few phones that still allow `/proc/stat`, the real number is used. |
+| **A live list of running processes** | "Running" is worked out from usage events, which needs Usage Access. |
+| **Ending other apps** | The **App info** button opens Android's page with **Force stop**. |
+| **Disk activity (reads/writes per second)** | A storage speed test. |
+| **Detailed temperatures** | Many makers block thermal sensors. The app uses Android's thermal status and headroom (Android 10/11+) and shows raw sensors where the phone allows. |
+| **GPU usage** | Not shown; there's no public way to read it. |
 
-## What couldn't be tested without a real phone
+**Background timing.** Android's battery saving (Doze and App Standby) controls when background work runs. That's why History readings, alerts and widget refreshes happen "about" every 15 minutes rather than exactly, and can be later when the phone sits idle. Some makers (notably Samsung, Xiaomi, Huawei and OnePlus) are stricter; if alerts arrive very late, set the app's battery usage to **Unrestricted** on its App info page.
 
-This project was written without access to Google's Android build servers, so it has **not been compiled against the Android SDK or run on a device**. The pure logic (formatting, /proc parsing, CPU estimate, usage-event math, battery maths) has 21 unit tests that pass. Everything that talks to Android was checked by reading only:
+---
 
-- The first Android Studio sync with these exact versions, and the first full compile.
-- The UI on a real screen (layout, scrolling, dark/light mode, phone vs tablet).
-- Whether your phone's maker lets apps read CPU speeds and thermal sensors (some Samsung, Xiaomi and Huawei builds block them).
-- The sign and scale of the battery current (some phones report µA, some mA, some flip the sign). The app normalises this but it may be off on some models.
-- Wi-Fi name with location on, mobile data numbers on Android 8 and 9, the sensor list, the storage speed test, and the Usage Access flow.
+## 9. Build it yourself
 
-If the build fails, copy the first error from Android Studio's Build window and send it back. It's usually a one-line fix.
+You don't need to build anything to use the app (see [section 1](#1-install-it-on-your-phone)). This is for changing it.
 
-## Project layout
+**Versions used:**
+
+| Tool | Version |
+|---|---|
+| Gradle (wrapper) | 8.14.3 |
+| Android Gradle Plugin | 8.11.1 |
+| Kotlin | 2.1.21 |
+| Jetpack Compose BOM | 2025.06.01 |
+| WorkManager | 2.10.1 |
+| compileSdk / targetSdk | 36 |
+| minSdk | 26 (Android 8.0) |
+| JDK | 17 or newer (CI uses 21) |
+
+### In Android Studio
+
+1. Clone the repo (or unzip `PhoneTaskManager.zip`).
+2. **File > Open** and pick the project folder.
+3. Let it sync. The first sync downloads Gradle, the plugin and Android SDK 36; accept if Studio asks to install SDK Platform 36 or Build Tools.
+4. **Build > Build App Bundle(s) / APK(s) > Build APK(s)**, or press **Run** with a phone connected.
+5. The APK is at `app/build/outputs/apk/debug/app-debug.apk`.
+
+### From a terminal
+
+With the Android SDK installed and `ANDROID_HOME` set:
 
 ```
+./gradlew assembleDebug            # build the APK
+./gradlew testDebugUnitTest        # run the unit tests
+./gradlew installDebug             # build and install on a connected phone
+```
+
+On Windows use `gradlew.bat` instead of `./gradlew`.
+
+To change the version shown in the app, edit `versionCode` (must go up by one each release) and `versionName` in `app/build.gradle.kts`.
+
+---
+
+## 10. How the GitHub build works
+
+The workflow is `.github/workflows/build.yml`, named **Build debug APK**.
+
+- **When it runs:** on every push to `main`, and by hand from the **Actions** tab (**Run workflow**).
+- **What it does:**
+  1. Checks out the code and sets up Java 21 (Temurin). GitHub's Ubuntu runners already have the Android SDK.
+  2. Runs `./gradlew --no-daemon testDebugUnitTest assembleDebug`, so **a build only succeeds if every unit test passes**.
+  3. Uploads the APK as a build artifact named `phone-task-manager-debug`.
+  4. Replaces the release tagged **latest** with a new one holding `PhoneTaskManager.apk`, so the download link always points to the newest build. The release notes name the commit it was built from.
+- It needs `contents: write` permission to publish the release, which the workflow sets itself. No secrets are needed.
+- A build takes a few minutes. If one fails, open it in the **Actions** tab; the first red step shows the error.
+
+---
+
+## 11. How the app works inside
+
+The app is written in **Kotlin** with **Jetpack Compose** for the UI. There's one activity and one view model; everything else is plain classes.
+
+### Live readings
+
+- `data/Monitor.kt` produces a stream of samples on a **fixed beat** (0.5, 1 or 4 seconds). Each sample reads CPU core speeds, memory, battery, network counters and thermal status through the readers in `data/`.
+- Readers use public Android APIs (`ActivityManager`, `BatteryManager`, `TrafficStats`, `StorageStatsManager`, `UsageStatsManager`, `NetworkStatsManager`, `SensorManager`, `PowerManager`, `ConnectivityManager`, `WifiManager`) and the parts of `/proc` and `/sys` that Android still lets apps read.
+- `MainViewModel.kt` collects the stream, keeps a short rolling window for the graphs, and exposes everything as Compose state. **Paused** simply stops the stream.
+
+### Smooth graphs
+
+- New samples arrive once a second, but graphs move every frame. `MainActivity` runs a frame clock (`withFrameMillis`) and shares the current frame time with all charts.
+- Each live chart works out how far between two samples the current frame is and scrolls by exactly that much, so the line glides continuously instead of jumping once a second. This is the fix for the stutter that versions before 2.1 had.
+- Lines are drawn as smooth splines on a Compose `Canvas`; dragging a graph shows the value at that point.
+
+### Background work (History, alerts, widget)
+
+- `bg/Background.kt` schedules a **WorkManager** job: a periodic check every 15 minutes (`pulse-periodic`), plus a one-off sooner check (`pulse-soon`) when an alert is close to firing.
+- Each check (`runCheck`) reads battery, memory, storage and network counters; saves a History reading; evaluates the alerts and posts any notification; schedules the next sooner check if needed; and redraws the widget.
+- The alert rules live in `core/Alerts.kt` as pure functions (`AlertLogic.evaluate`, `nextCheckDelayMs`), so they're unit-tested without a phone.
+
+### Where your data is kept
+
+- **History:** `HistoryStore` in `data/Stores.kt` appends one line per reading to `history.csv` in the app's private files and trims entries older than about 8 days. `core/Trends.kt` turns readings into the charts: gaps, charging stretches, data per hour or day, battery used and charged.
+- **Alert settings and state:** Android `SharedPreferences` (`AlertStore`).
+- Nothing is stored anywhere else, and nothing is sent anywhere. Uninstalling the app deletes all of it.
+
+### Widget
+
+- `widget/PulseWidget.kt` is a standard `AppWidgetProvider`. Home screen widgets can't run Compose, so the widget paints its rings, glow and text into a bitmap (`WidgetPainter`) sized to the widget, and shows that bitmap in a single `ImageView`.
+- It's redrawn by the background check, by the app about once a minute while it's open, and when first placed.
+
+### Design system
+
+- `ui/Theme.kt` and `ui/Kit.kt` define the **Pulse** look: the colour palette, one accent tone per resource, text styles, and building blocks such as `Panel`, `RingGauge`, `Sparkline`, `Segmented`, `Chip`, `PillButton` and the floating nav bar.
+- `ui/Charts.kt` has the live charts; `ui/TrendCharts.kt` has the History time and bar charts.
+
+---
+
+## 12. Project layout
+
+```
+.github/workflows/build.yml        GitHub build: test, build APK, publish to Releases
+app/build.gradle.kts               app config, versions, dependencies, signing
+app/debug.keystore                 fixed signing key (see section 14)
+app/src/main/AndroidManifest.xml   permissions, activity, widget receiver
 app/src/main/java/dev/phonetaskmanager/
-  core/        pure Kotlin logic (unit-tested)
-  data/        readers for CPU, memory, battery, network, storage, apps, device info
-  ui/          Compose screens, one file per tab
-  MainActivity.kt, MainViewModel.kt
-app/src/test/  unit tests for core/
+  MainActivity.kt                  app entry, frame clock, navigation, sheets
+  MainViewModel.kt                 all screen state; live stream, history, alerts
+  core/                            pure Kotlin logic, no Android (unit-tested)
+    Alerts.kt                        alert rules and check timing
+    Trends.kt                        history maths: gaps, charging runs, data buckets
+    Fmt.kt                           number, size, speed and time formatting
+    Metrics.kt                       CPU estimate and battery maths
+    ProcParsers.kt                   /proc and /sys parsing
+    UsageMath.kt                     screen time and "running now" from usage events
+  data/                            reads the phone
+    Monitor.kt                       fixed-beat live sample stream
+    CpuReader.kt                     core speeds and ranges
+    SystemReaders.kt                 memory, battery, network, thermal
+    StorageReader.kt                 volumes and the speed test
+    AppsRepository.kt                installed apps, usage, sizes, data per app
+    DeviceInfoReader.kt              specs and sensors
+    Stores.kt                        History file and alert settings
+  bg/
+    Background.kt                    WorkManager scheduling, background check, notifications
+  widget/
+    PulseWidget.kt                   home screen widget and its bitmap painter
+  ui/
+    Theme.kt, Kit.kt                 Pulse design system and building blocks
+    Charts.kt, TrendCharts.kt        live charts, history charts
+    Overview.kt                      Overview tab and the resource pages
+    AppsScreen.kt                    Apps tab and app sheet
+    ActivityScreen.kt                Activity tab
+    StorageScreen.kt                 Storage tab
+    DeviceScreen.kt                  Device tab (specs and sensors)
+    HistoryScreen.kt                 History page, Today and widget cards, alerts sheet
+    Sheets.kt                        update speed and info sheets
+app/src/main/res/
+  xml/pulse_widget_info.xml        widget size and refresh settings
+  layout/widget_*.xml              widget and its preview
+  drawable/                        app icon, notification icon, widget preview
+  values/                          strings, colours, theme
+app/src/test/java/dev/phonetaskmanager/core/
+  CoreLogicTest.kt                 formatting, parsing, CPU estimate, usage maths
+  AlertsAndTrendsTest.kt           alert rules and history maths
 ```
+
+---
+
+## 13. Tests
+
+There are **33 unit tests** for the pure logic in `core/`, run with `./gradlew testDebugUnitTest` and on every GitHub build.
+
+- `CoreLogicTest.kt` (21 tests): formatting of sizes, speeds and durations; parsing of `/proc` and `/sys` files; the CPU usage estimate; screen time and "running now" from usage events; battery maths such as current units and sign.
+- `AlertsAndTrendsTest.kt` (12 tests): each alert fires once per crossing and re-arms correctly, the heat cooldown, check timing near a threshold, counter resets after a reboot, data per hour and per day, charging stretches and gaps in history.
+
+Code that talks to Android (readers, UI, widget, background work) has no automated tests; see [section 17](#17-known-limits-and-what-hasnt-been-tested-on-a-real-phone).
+
+---
+
+## 14. The signing key
+
+Android only installs an update over an app if both are signed with the same key. GitHub's build machines start fresh every time, so without a fixed key each build would get a new random one and you'd have to uninstall before every update.
+
+So the repo includes one fixed key, `app/debug.keystore` (alias `androiddebugkey`, password `android`, Android's standard debug values), and both debug and release builds are signed with it.
+
+- This is **fine for a private, sideloaded app**: anyone who could misuse the key would need access to this private repo.
+- It is **not suitable for Google Play** or for a public repo. A Play release needs its own private upload key kept out of the repo, for example in a GitHub Actions secret (see [section 15](#15-could-it-go-on-google-play)).
+- Changing the key later means one more uninstall and reinstall, which wipes History and alert settings.
+
+---
+
+## 15. Could it go on Google Play?
+
+Yes, with some work. Roughly what it would take (Google's rules change, so check Play Console's current requirements before starting):
+
+1. **A Google Play developer account**, which has a one-time registration fee and identity verification.
+2. **Testing before release for new personal accounts:** Google requires new personal developer accounts to run a closed test with a minimum number of testers for a set period before the app can go to production ([Play Console Help: testing requirements for new personal developer accounts](https://support.google.com/googleplay/android-developer/answer/14151465)).
+3. **A proper release build:** an Android App Bundle (`.aab`) signed with a private upload key, not the debug key in this repo, with Play App Signing turned on.
+4. **The "see all apps" permission:** Play only allows `QUERY_ALL_PACKAGES` for apps whose core purpose needs it, and asks for a declaration in Play Console ([Play Console Help: use of the broad package visibility permission](https://support.google.com/googleplay/android-developer/answer/10158779)). A device and app manager may qualify, but Google decides. The fallback is to list only apps with a launcher icon, which needs no special permission.
+5. **A privacy policy and the Data safety form.** Easy here, since the app collects nothing and has no internet access, but both are required.
+6. **Store listing:** screenshots, icon, short and full description, and the content rating questionnaire.
+7. **Target API level:** Play requires new apps and updates to target a recent Android version. The app targets 36, which is current.
+
+---
+
+## 16. Could it run on an iPhone?
+
+Not as this app. iOS doesn't let apps see most of what Android shows here: there's no way for an app to list or watch other apps, read per-app screen time or data use, see per-core CPU speeds, read the battery's temperature, current or health, or read most system details. Apple's Screen Time data is only available to apps through a restricted framework that shows it inside Apple's own views, not as raw numbers.
+
+An iPhone version would have to be written from scratch in Swift and could show much less: overall memory and storage, battery level and charging state, network type, device model and iOS version, and sensors. The Android code (Kotlin and Jetpack Compose) can't be reused for it.
+
+---
+
+## 17. Known limits and what hasn't been tested on a real phone
+
+The app compiles and its unit tests pass on every GitHub build, and version 2.0 has been installed and used on a real phone. These parts depend on the phone and haven't been checked on a device yet:
+
+- **Widget:** how it looks on different launchers and sizes, and how often the launcher actually refreshes it.
+- **Alert timing** under Doze when the phone is idle with the screen off, and on makers with aggressive battery saving.
+- **The notification permission flow** on Android 13 and newer.
+- **History** collected over a full day with the app closed.
+- **Phone makers that block readings:** some Samsung, Xiaomi and Huawei builds hide CPU speeds or thermal sensors; those cards then show a dash or "not available".
+- **Battery current:** some phones report µA, some mA, and some flip the sign. The app normalises this, but it may be off on some models.
+- Wi-Fi name with location on, mobile data numbers on Android 8 and 9, and the storage speed test on SD cards.
+
+If something looks wrong, note the phone model, Android version and what you saw; most fixes are small.
+
+---
+
+## 18. Version history
+
+**2.1** (December 2026)
+- **History page:** battery, temperature, data (Wi-Fi vs mobile) and memory for today or the past 7 days, collected in the background.
+- **Battery alerts:** charge limit, low battery and battery heat, with sliders and a test alert.
+- **Home screen widget:** battery, memory and storage rings, charging and temperature, resizable.
+- **Smoother live graphs:** charts scroll on the screen's frame clock and samples land on a fixed beat, removing the hitch every second.
+
+**2.0** (December 2026)
+- Full redesign in the **Pulse** look: dark layered cards, ring gauges, live draggable graphs, animated numbers, floating bottom bar, new icon.
+- Five redesigned screens: Overview with resource pages, Apps, Activity, Storage, Device.
+- Fixed signing key so every later build installs over the last (one-time uninstall needed from 1.0).
+
+**1.0** (December 2026)
+- First version: live CPU, memory, network, battery, storage and thermal readings; running and installed apps; screen time; storage; sensors; device details.
+- Built and published automatically by GitHub Actions to the Releases page.

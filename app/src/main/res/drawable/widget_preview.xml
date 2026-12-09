@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Picture shown in the widget picker and while the widget first loads: three rings on a dark card. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="150dp"
+    android:viewportWidth="320"
+    android:viewportHeight="150">
+    <path android:fillColor="#FF111318" android:pathData="M24,1L296,1A23,23 0,0 1,319 24L319,126A23,23 0,0 1,296 149L24,149A23,23 0,0 1,1 126L1,24A23,23 0,0 1,24 1Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#1FFFFFFF" android:strokeWidth="1" android:pathData="M24,1L296,1A23,23 0,0 1,319 24L319,126A23,23 0,0 1,296 149L24,149A23,23 0,0 1,1 126L1,24A23,23 0,0 1,24 1Z" />
+    <!-- tracks -->
+    <path android:fillColor="#00000000" android:strokeColor="#1FFFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M37.3,99.7A32,32 0,1 1,82.7 99.7" />
+    <path android:fillColor="#00000000" android:strokeColor="#1FFFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M137.3,99.7A32,32 0,1 1,182.7 99.7" />
+    <path android:fillColor="#00000000" android:strokeColor="#1FFFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M237.3,99.7A32,32 0,1 1,282.7 99.7" />
+    <!-- battery ~80% -->
+    <path android:fillColor="#00000000" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M37.3,99.7A32,32 0,1 1,91.5 62">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="28" android:startY="100" android:endX="92" android:endY="40" android:startColor="#FF14B8A6" android:endColor="#FF7CF5C8" />
+        </aapt:attr>
+    </path>
+    <!-- memory ~60% -->
+    <path android:fillColor="#00000000" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M137.3,99.7A32,32 0,0 1,168 44.3">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="128" android:startY="100" android:endX="192" android:endY="40" android:startColor="#FF8B5CF6" android:endColor="#FFD08CFF" />
+        </aapt:attr>
+    </path>
+    <!-- storage ~45% -->
+    <path android:fillColor="#00000000" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M237.3,99.7A32,32 0,0 1,250 45.5">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="228" android:startY="100" android:endX="292" android:endY="40" android:startColor="#FF10B981" android:endColor="#FF5EEAD4" />
+        </aapt:attr>
+    </path>
+</vector>

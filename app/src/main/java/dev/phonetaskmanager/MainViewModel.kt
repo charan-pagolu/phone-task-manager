@@ -3,7 +3,15 @@ package dev.phonetaskmanager
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.phonetaskmanager.bg.Background
+import dev.phonetaskmanager.core.AlertSettings
+import dev.phonetaskmanager.core.HistPoint
 import dev.phonetaskmanager.core.UsageSummary
+import dev.phonetaskmanager.data.AlertStore
+import dev.phonetaskmanager.data.HistoryStore
+import dev.phonetaskmanager.ui.startOfDay
+import dev.phonetaskmanager.widget.PulseWidget
+import dev.phonetaskmanager.widget.WidgetData
 import dev.phonetaskmanager.data.AppEntry
 import dev.phonetaskmanager.data.AppExtra
 import dev.phonetaskmanager.data.AppSize
@@ -39,6 +47,16 @@ enum class UpdateSpeed(val label: String, val ms: Long) {
 }
 
 enum class HistoryRange(val label: String) { Today("Today"), Week("7 days"), Month("30 days") }
+
+/** Range of the History page (the saved background readings). */
+enum class TrendRange(val label: String) { Today("Today"), Week("7 days") }
+
+data class TrendState(
+    val loaded: Boolean = false,
+    val range: TrendRange = TrendRange.Today,
+    val startMs: Long = 0,
+    val points: List<HistPoint> = emptyList(),
+)
 
 data class AppsState(
     val loading: Boolean = true,
@@ -84,17 +102,85 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val speedTestRunning = MutableStateFlow(false)
     val monthData = MutableStateFlow<DataUse?>(null)
 
+    /** Saved readings for the History page, and today's for the Overview card. */
+    val trend = MutableStateFlow(TrendState())
+    val today = MutableStateFlow(TrendState())
+    val alerts = MutableStateFlow(AlertStore.settings(app))
+
     private var appsJob: Job? = null
     private var historyJob: Job? = null
+    private var lastRecordMs = 0L
+    private var lastWidgetMs = 0L
 
     init {
+        Background.ensureScheduled(app)
         loadApps()
         loadHistory(HistoryRange.Today)
         loadDetails()
+        loadTrend(TrendRange.Today)
+    }
+
+    fun loadTrend(range: TrendRange = trend.value.range) {
+        trend.update { it.copy(range = range) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val start = if (range == TrendRange.Today) startOfDay() else startOfDay(6)
+            val pts = HistoryStore.read(getApplication(), start)
+            trend.value = TrendState(loaded = true, range = range, startMs = start, points = pts)
+            val todayStart = startOfDay()
+            today.value = TrendState(loaded = true, range = TrendRange.Today, startMs = todayStart, points = pts.filter { it.t >= todayStart })
+        }
+    }
+
+    /**
+     * Called with each live sample while the app is on screen: saves a History reading every few minutes
+     * and keeps the home screen widget fresh about once a minute.
+     */
+    fun onSample(p: PerfState) {
+        if (!p.ready) return
+        val now = System.currentTimeMillis()
+        val app = getApplication<Application>()
+        if (now - lastRecordMs >= HistoryStore.MIN_GAP_MS) {
+            lastRecordMs = now
+            viewModelScope.launch(Dispatchers.IO) {
+                if (HistoryStore.record(app, Background.pointFrom(now, p.battery, p.mem.usedFraction.toFloat()))) {
+                    loadTrend()
+                }
+            }
+        }
+        if (now - lastWidgetMs >= 60_000L) {
+            lastWidgetMs = now
+            viewModelScope.launch(Dispatchers.IO) {
+                if (PulseWidget.hasWidgets(app)) {
+                    PulseWidget.update(
+                        app,
+                        WidgetData(
+                            batteryPct = p.battery.levelPercent,
+                            charging = p.battery.isCharging,
+                            tempC = p.battery.temperatureC,
+                            memFraction = p.mem.usedFraction,
+                            memUsedBytes = p.mem.usedBytes,
+                            storageFraction = p.storage.usedFraction,
+                            storageFreeBytes = p.storage.freeBytes,
+                            updatedMs = now,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun setAlerts(s: AlertSettings) {
+        alerts.value = s
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            AlertStore.save(app, s)
+            Background.checkNow(app)
+        }
     }
 
     /** Called when the app comes back to the screen, e.g. after granting Usage Access in Settings. */
     fun onResume() {
+        loadTrend()
         val had = usageAccess.value
         val has = repo.hasUsageAccess()
         usageAccess.value = has

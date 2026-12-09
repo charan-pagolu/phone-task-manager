@@ -63,11 +63,21 @@ class Monitor(context: Context) {
     private var prevMs = 0L
     private var tick = 0L
 
+    /**
+     * Samples on a fixed beat: the wait after each sample is shortened by however long reading took,
+     * so samples land exactly [intervalMs] apart and the charts scroll at an even speed.
+     */
     fun samples(intervalMs: Long): Flow<PerfState> = flow {
+        var next = SystemClock.elapsedRealtime()
         while (true) {
-            state = sample()
+            val s = sample()
+            // Stamp the moment the new values go out, which is when the charts start sliding them in.
+            state = s.copy(timeMs = SystemClock.elapsedRealtime())
             emit(state)
-            delay(intervalMs)
+            next += intervalMs
+            val now = SystemClock.elapsedRealtime()
+            if (next < now) next = now
+            delay(next - now)
         }
     }.flowOn(Dispatchers.IO)
 

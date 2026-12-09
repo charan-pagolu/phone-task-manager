@@ -1,6 +1,7 @@
 package dev.phonetaskmanager
 
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -44,7 +45,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -65,11 +70,13 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.phonetaskmanager.ui.AccessSheet
+import dev.phonetaskmanager.ui.AlertsSheet
 import dev.phonetaskmanager.ui.Accent
 import dev.phonetaskmanager.ui.ActivityScreen
 import dev.phonetaskmanager.ui.AppTheme
 import dev.phonetaskmanager.ui.AppsScreen
 import dev.phonetaskmanager.ui.DeviceScreen
+import dev.phonetaskmanager.ui.LocalFrameTime
 import dev.phonetaskmanager.ui.LocalTick
 import dev.phonetaskmanager.ui.OverviewScreen
 import dev.phonetaskmanager.ui.P
@@ -108,6 +115,7 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(Tab.Overview) }
     var showAccess by rememberSaveable { mutableStateOf(false) }
     var showSpeed by rememberSaveable { mutableStateOf(false) }
+    var showAlerts by rememberSaveable { mutableStateOf(false) }
 
     val perf by vm.perf.collectAsStateWithLifecycle()
     val usageAccess by vm.usageAccess.collectAsStateWithLifecycle()
@@ -119,6 +127,12 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
     val speedTest by vm.speedTest.collectAsStateWithLifecycle()
     val speedRunning by vm.speedTestRunning.collectAsStateWithLifecycle()
     val monthData by vm.monthData.collectAsStateWithLifecycle()
+    val today by vm.today.collectAsStateWithLifecycle()
+    val trend by vm.trend.collectAsStateWithLifecycle()
+    val alerts by vm.alerts.collectAsStateWithLifecycle()
+
+    // Save History readings and refresh the widget from the live samples, only while the app is on screen.
+    LaunchedEffect(perf.timeMs) { vm.onSample(perf) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onResume() }
 
@@ -128,7 +142,19 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
     val contentPadding = PaddingValues(top = top + 8.dp, bottom = bottom + 104.dp)
     val holder = rememberSaveableStateHolder()
 
-    CompositionLocalProvider(LocalTick provides Tick(perf.timeMs, speed.ms)) {
+    // One frame clock for every live chart: they read it while drawing, so they glide every frame
+    // without recomposing the screens around them.
+    val frameTime = remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(speed) {
+        if (speed != UpdateSpeed.Paused) {
+            while (true) withFrameMillis { frameTime.longValue = SystemClock.elapsedRealtime() }
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalTick provides Tick(perf.timeMs, speed.ms),
+        LocalFrameTime provides frameTime,
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -155,9 +181,13 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
                             usageAccess,
                             monthData,
                             speed,
+                            today,
+                            trend,
                             contentPadding,
                             onSpeed = { showSpeed = true },
                             onInfo = { showAccess = true },
+                            onAlerts = { showAlerts = true },
+                            onTrendRange = { vm.loadTrend(it) },
                         )
                         Tab.Apps -> AppsScreen(vm, apps, usageAccess, contentPadding)
                         Tab.Activity -> ActivityScreen(vm, history, apps, usageAccess, contentPadding)
@@ -192,6 +222,7 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
     }
 
     if (showAccess) AccessSheet(usageAccess) { showAccess = false }
+    if (showAlerts) AlertsSheet(alerts, perf.battery, { vm.setAlerts(it) }) { showAlerts = false }
     if (showSpeed) {
         SpeedSheet(speed, { vm.speed.value = it; showSpeed = false }) { showSpeed = false }
     }

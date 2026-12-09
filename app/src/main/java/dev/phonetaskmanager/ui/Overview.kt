@@ -39,7 +39,9 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.DeviceThermostat
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.SdStorage
 import androidx.compose.material.icons.rounded.Speed
@@ -63,6 +65,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import dev.phonetaskmanager.TrendRange
+import dev.phonetaskmanager.TrendState
 import dev.phonetaskmanager.UpdateSpeed
 import dev.phonetaskmanager.core.CpuMath
 import dev.phonetaskmanager.core.Fmt
@@ -73,7 +77,7 @@ import dev.phonetaskmanager.data.PerfState
 import java.util.Locale
 import kotlin.math.abs
 
-enum class Resource(val title: String) { Cpu("CPU"), Memory("Memory"), Network("Network"), Battery("Battery"), Storage("Storage"), Thermal("Thermal") }
+enum class Resource(val title: String) { Cpu("CPU"), Memory("Memory"), Network("Network"), Battery("Battery"), Storage("Storage"), Thermal("Thermal"), History("History") }
 
 private fun Resource.tone(): Tone = when (this) {
     Resource.Cpu -> Accent.Cpu
@@ -82,6 +86,7 @@ private fun Resource.tone(): Tone = when (this) {
     Resource.Battery -> Accent.Battery
     Resource.Storage -> Accent.Storage
     Resource.Thermal -> Accent.Thermal
+    Resource.History -> Accent.Battery
 }
 
 private fun Resource.icon(charging: Boolean): ImageVector = when (this) {
@@ -91,6 +96,7 @@ private fun Resource.icon(charging: Boolean): ImageVector = when (this) {
     Resource.Battery -> if (charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd
     Resource.Storage -> Icons.Rounded.SdStorage
     Resource.Thermal -> Icons.Rounded.DeviceThermostat
+    Resource.History -> Icons.Rounded.History
 }
 
 fun deviceName(): String {
@@ -111,9 +117,13 @@ fun OverviewScreen(
     usageAccess: Boolean,
     monthData: DataUse?,
     speed: UpdateSpeed,
+    today: TrendState,
+    trend: TrendState,
     contentPadding: PaddingValues,
     onSpeed: () -> Unit,
     onInfo: () -> Unit,
+    onAlerts: () -> Unit,
+    onTrendRange: (TrendRange) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf<Resource?>(null) }
     BackHandler(enabled = open != null) { open = null }
@@ -129,9 +139,9 @@ fun OverviewScreen(
         label = "overview",
     ) { r ->
         if (r == null) {
-            OverviewHome(perf, speed, contentPadding, onSpeed, onInfo) { open = it }
+            OverviewHome(perf, speed, today, contentPadding, onSpeed, onInfo, onAlerts) { open = it }
         } else {
-            ResourcePage(r, perf, cpuStatic, usageAccess, monthData, contentPadding) { open = null }
+            ResourcePage(r, perf, cpuStatic, usageAccess, monthData, trend, onTrendRange, contentPadding) { open = null }
         }
     }
 }
@@ -142,9 +152,11 @@ fun OverviewScreen(
 private fun OverviewHome(
     p: PerfState,
     speed: UpdateSpeed,
+    today: TrendState,
     contentPadding: PaddingValues,
     onSpeed: () -> Unit,
     onInfo: () -> Unit,
+    onAlerts: () -> Unit,
     onOpen: (Resource) -> Unit,
 ) {
     val state = rememberLazyListState()
@@ -163,12 +175,14 @@ private fun OverviewHome(
                 }
                 LivePill(speed, onSpeed)
                 Spacer(Modifier.width(8.dp))
+                RoundIconButton(Icons.Rounded.NotificationsActive, "Battery alerts", onAlerts)
+                Spacer(Modifier.width(8.dp))
                 RoundIconButton(Icons.Rounded.Info, "What this app can see", onInfo)
             }
         }
         item { HeroPanel(p, Modifier.padding(horizontal = 16.dp).enter(0)) { onOpen(it) } }
         item { Spacer(Modifier.height(12.dp)) }
-        val cards = Resource.entries.toList()
+        val cards = Resource.entries.filter { it != Resource.History }
         cards.chunked(2).forEachIndexed { rowIndex, pair ->
             item(key = "row$rowIndex") {
                 Row(
@@ -183,6 +197,10 @@ private fun OverviewHome(
                 }
             }
         }
+        item(key = "today") {
+            HistoryCard(today, Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp).enter(7)) { onOpen(Resource.History) }
+        }
+        item(key = "widget") { WidgetCard(Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp).enter(8)) }
         item {
             Text(
                 "Tap any card for live graphs and details. Drag on a graph to read past values.",
@@ -304,6 +322,7 @@ private fun cardInfo(r: Resource, p: PerfState): CardInfo = when (r) {
         val hottest = p.thermal.maxByOrNull { it.celsius }?.celsius ?: p.battery.temperatureC
         CardInfo(hottest?.let { String.format(Locale.US, "%.1f", it) } ?: "—", "°C", thermalStatusName(p.battery.thermalStatus))
     }
+    Resource.History -> CardInfo("", null, "")
 }
 
 @Composable
@@ -332,6 +351,7 @@ private fun ResourceCard(r: Resource, p: PerfState, modifier: Modifier, onClick:
             Resource.Storage -> Box(chartMod, contentAlignment = Alignment.BottomCenter) {
                 Meter(p.storage.usedFraction.toFloat(), tone, height = 10.dp)
             }
+            Resource.History -> Box(chartMod)
         }
     }
 }
@@ -345,6 +365,8 @@ private fun ResourcePage(
     cpu: CpuStatic,
     usageAccess: Boolean,
     monthData: DataUse?,
+    trend: TrendState,
+    onTrendRange: (TrendRange) -> Unit,
     contentPadding: PaddingValues,
     onBack: () -> Unit,
 ) {
@@ -370,6 +392,7 @@ private fun ResourcePage(
                         Resource.Battery -> batteryStatusName(p.battery)
                         Resource.Storage -> "Internal · ${Fmt.bytes(p.storage.totalBytes, 0)}"
                         Resource.Thermal -> thermalStatusName(p.battery.thermalStatus)
+                        Resource.History -> "Saved even when the app is closed"
                     }
                     Text(sub, style = Type.BodySmall, color = P.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -384,6 +407,7 @@ private fun ResourcePage(
                     Resource.Battery -> BatteryPage(p)
                     Resource.Storage -> StoragePage(p)
                     Resource.Thermal -> ThermalPage(p)
+                    Resource.History -> HistoryPage(trend, onTrendRange)
                 }
             }
         }

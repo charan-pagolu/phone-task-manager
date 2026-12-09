@@ -21,6 +21,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,11 +55,17 @@ import kotlin.math.roundToInt
 @Immutable
 data class Tick(val key: Long, val intervalMs: Long)
 
-val LocalTick = staticCompositionLocalOf { Tick(0L, 1000L) }
+val LocalTick = compositionLocalOf { Tick(0L, 1000L) }
+
+/**
+ * The current frame's time on the same clock as [Tick.key] (SystemClock.elapsedRealtime), updated every frame.
+ * Charts read it only while drawing, so scrolling them redraws the canvas without recomposing any screen.
+ */
+val LocalFrameTime = staticCompositionLocalOf<State<Long>> { mutableLongStateOf(0L) }
 
 /**
  * A live, smoothly scrolling area chart. The newest sample slides in from the right over one sample
- * interval, the curve is a Catmull-Rom spline, the scale eases when it changes, and a finger on the
+ * interval, driven by the frame clock, the curve is a Catmull-Rom spline, the scale eases when it changes, and a finger on the
  * chart shows the value at that moment.
  */
 @Composable
@@ -81,13 +90,7 @@ fun LiveChart(
         animationSpec = spring(stiffness = Spring.StiffnessLow),
         label = "chartMax",
     )
-    val shift = remember { Animatable(0f) }
-    LaunchedEffect(tick.key) {
-        if (tick.intervalMs > 0) {
-            shift.snapTo(1f)
-            shift.animateTo(0f, tween(tick.intervalMs.toInt().coerceIn(150, 4000), easing = LinearEasing))
-        }
-    }
+    val frame = LocalFrameTime.current
     var scrubX by remember { mutableStateOf<Float?>(null) }
     val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(color = p.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
@@ -116,7 +119,14 @@ fun LiveChart(
         val padTop = 6.dp.toPx()
         val usable = h - padTop - 1.dp.toPx()
         val step = w / (History.CAPACITY - 1).coerceAtLeast(1)
-        val dx = shift.value * step
+        // Scroll by the time since the newest sample arrived, read from the frame clock, so the chart glides
+        // continuously at the sampling rate instead of restarting an animation (and hitching) on every sample.
+        val progress = if (tick.intervalMs > 0 && tick.key > 0) {
+            ((frame.value - tick.key).toFloat() / tick.intervalMs).coerceIn(0f, 1f)
+        } else {
+            1f
+        }
+        val dx = (1f - progress) * step
 
         fun yOf(v: Float): Float = padTop + usable - ((v - min) / (top - min)).coerceIn(0f, 1f) * usable
         fun points(data: List<Float>): List<Offset> {
@@ -198,7 +208,7 @@ fun LiveChart(
 }
 
 /** Catmull-Rom spline through [pts], with control points kept inside [minY]..[maxY] so it never overshoots. */
-private fun spline(pts: List<Offset>, minY: Float, maxY: Float): Path {
+internal fun spline(pts: List<Offset>, minY: Float, maxY: Float): Path {
     val path = Path()
     if (pts.isEmpty()) return path
     path.moveTo(pts[0].x, pts[0].y)

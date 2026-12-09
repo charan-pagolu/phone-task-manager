@@ -4,7 +4,7 @@
 
 - **Private by design.** The app has no internet permission, so it cannot send anything anywhere. Everything it reads stays on the phone.
 - **Works on Android 8.0 (API 26) and newer**, phones and tablets, light or dark mode.
-- **Current version: 2.2** (version code 4).
+- **Current version: 2.3** (version code 5).
 
 ---
 
@@ -209,12 +209,33 @@ Tap the **bell** on Overview. Three alerts, each with its own switch and slider:
 
 ## 6. Home screen widget
 
-**Phone at a glance:** battery, memory and storage as three rings, a bolt when charging, battery temperature, and the time it last refreshed.
+**Phone at a glance:** battery, memory and storage as three rings, a bolt when charging, battery temperature, and the time of the reading it shows ("Updated 3:42 PM").
 
 - **Add it:** tap **Add** on the widget card on Overview (Android asks where to place it), or long-press your home screen, choose **Widgets** and find **Phone Task Manager**.
-- **Resize it:** it starts at 4×2 and can be resized; at small heights it switches to a compact layout.
-- **Tap it** to open the app.
-- **Refreshes:** about every 15 minutes in the background, and about once a minute while the app is open. Android may space background refreshes out when the phone is idle.
+- **Resize it:** it starts at 4×2 and can be resized; at small heights it switches to a compact layout with no time or refresh mark.
+- **Tap the refresh mark** (the circular arrow and time in the top-right corner) to read the phone right now. The time briefly turns teal and says "Refreshing…", then shows the new time.
+- **Tap anywhere else** to open the app.
+- **Same numbers as the app:** the widget reads battery, memory and storage exactly the way the app's Overview does. If the two differ, the widget is showing an older reading; its time tells you how old.
+
+### When it refreshes
+
+| When | How soon |
+|---|---|
+| You tap the refresh mark | Right away |
+| The app is open | Every 15 seconds |
+| You plug in a charger | Within moments (Android runs a waiting job as soon as it sees the charger) |
+| While plugged in | About every 3 minutes |
+| On battery, app closed | About every 15 minutes, and later when the phone sits idle (see below) |
+| Android asks the widget to redraw (placing it, resizing it, every 30 minutes, some launchers on unlock) | Right away, with fresh numbers |
+| After a restart or an app update | Right away |
+| Screen on, unlock, battery % change, plug in or out, shortly after you've used the app | Right away, as a bonus while the app's process is still around |
+
+### What Android still limits
+
+- **No live widgets.** Android draws widgets as pictures that an app replaces now and then; it doesn't let a widget update itself every second the way the app's screens do.
+- **Background work is rationed.** With the screen off and the phone still, Android's Doze and App Standby hold background jobs back, sometimes for an hour or more, and release them in batches. So on battery the widget can be 15 minutes to an hour behind. The first glance after picking up the phone may show an older reading; tap the refresh mark.
+- **Apps can't listen for system events while closed.** Since Android 8, an app that isn't running doesn't hear "screen on" or "battery changed", so those refreshes only happen while the app's process is still alive.
+- **Phone makers add their own limits.** Samsung, Xiaomi, OnePlus and others can delay or stop background work further. For the freshest widget, open the app's **App info > Battery** and choose **Unrestricted** (on Samsung, also keep it off the **Sleeping apps** list). This lets background refreshes run on time and costs very little battery.
 
 ---
 
@@ -228,6 +249,7 @@ Tap the **bell** on Overview. Three alerts, each with its own switch and slider:
 | **Network and Wi-Fi state** | Connection type, Wi-Fi signal, link speed and frequency | Granted at install |
 | **Location** (optional) | Android hides the Wi-Fi network's name from apps without location access. Used for nothing else. | Only if you tap **Show Wi-Fi name** on the Network page |
 | **Notifications** (`POST_NOTIFICATIONS`) | Battery alerts | Android 13+ asks when you first switch an alert on |
+| **Run at startup** (`RECEIVE_BOOT_COMPLETED`) | Redraws the widget with fresh numbers after the phone restarts | Granted at install |
 | **Request uninstall** (`REQUEST_DELETE_PACKAGES`) | Lets the **Uninstall** button open Android's own uninstall prompt. You still confirm every uninstall. | Granted at install |
 
 There is **no internet permission**, and backups are turned off (`allowBackup="false"`), so the app's data never leaves the phone unless you export it yourself. Exports go through Android's share sheet or file picker, which need no extra permission: a `FileProvider` gives the one app you pick read access to the one exported file.
@@ -330,6 +352,7 @@ The app is written in **Kotlin** with **Jetpack Compose** for the UI. There's on
 
 - `bg/Background.kt` schedules a **WorkManager** job: a periodic check every 15 minutes (`pulse-periodic`), plus a one-off sooner check (`pulse-soon`) when an alert is close to firing.
 - Each check (`runCheck`) reads battery, memory, storage and network counters; saves a History reading; evaluates the alerts and posts any notification; schedules the next sooner check if needed; and redraws the widget.
+- While a widget is on the home screen, two more jobs keep it fresh around chargers: `pulse-plug` runs the moment a charger goes in, and `pulse-charging` repeats every 3 minutes while plugged in (see [Widget](#widget)).
 - The alert rules live in `core/Alerts.kt` as pure functions (`AlertLogic.evaluate`, `nextCheckDelayMs`), so they're unit-tested without a phone.
 
 ### Where your data is kept
@@ -346,7 +369,11 @@ The app is written in **Kotlin** with **Jetpack Compose** for the UI. There's on
 ### Widget
 
 - `widget/PulseWidget.kt` is a standard `AppWidgetProvider`. Home screen widgets can't run Compose, so the widget paints its rings, glow and text into a bitmap (`WidgetPainter`) sized to the widget, and shows that bitmap in a single `ImageView`.
-- It's redrawn by the background check, by the app about once a minute while it's open, and when first placed.
+- `onUpdate` (placing, resizing and Android's 30-minute redraw) always reads the phone fresh through `Background.refreshWidget`, which uses the same readers as the app and saves no History reading. Earlier versions redrew the last numbers kept in memory there, which is why the widget could show old values.
+- A transparent tap target (`widget_refresh`) over the top-right corner sends a broadcast back to `PulseWidget`, which draws a "Refreshing…" state and then reads and redraws.
+- Around chargers, `Background.armPowerWatch` keeps one of two WorkManager jobs queued: `pulse-plug` (a one-off job with a "requires charging" constraint, which Android runs as soon as a charger goes in) while on battery, and `pulse-charging` (a check every 3 minutes) while plugged in. These only run while a widget is on the home screen.
+- `PulseApp` (the app's `Application` class) listens for screen-on, unlock, plug in/out and battery-level changes while the process is alive, and `bg/BootReceiver.kt` refreshes after a restart or app update.
+- While the app is open, it redraws the widget from the live numbers every 15 seconds. A newer reading is never overwritten by an older one.
 
 ### Design system
 
@@ -361,10 +388,11 @@ The app is written in **Kotlin** with **Jetpack Compose** for the UI. There's on
 .github/workflows/build.yml        GitHub build: test, build APK, publish to Releases
 app/build.gradle.kts               app config, versions, dependencies, signing
 app/debug.keystore                 fixed signing key (see section 14)
-app/src/main/AndroidManifest.xml   permissions, activity, widget receiver, export file provider
+app/src/main/AndroidManifest.xml   permissions, activity, widget and restart receivers, export file provider
 app/src/main/java/dev/phonetaskmanager/
   MainActivity.kt                  app entry, frame clock, navigation, sheets
   MainViewModel.kt                 all screen state; live stream, history, alerts
+  PulseApp.kt                      keeps the widget in step while the app's process runs
   core/                            pure Kotlin logic, no Android (unit-tested)
     Alerts.kt                        alert rules and check timing
     Trends.kt                        history maths: gaps, charging runs, data buckets
@@ -382,7 +410,8 @@ app/src/main/java/dev/phonetaskmanager/
     DeviceInfoReader.kt              specs and sensors
     Stores.kt                        History file and alert settings
   bg/
-    Background.kt                    WorkManager scheduling, background check, notifications
+    Background.kt                    WorkManager scheduling, background check, widget refresh, notifications
+    BootReceiver.kt                  fresh widget after a restart or app update
   widget/
     PulseWidget.kt                   home screen widget and its bitmap painter
   ui/
@@ -446,7 +475,7 @@ An iPhone version would have to be written from scratch in Swift and could show 
 
 The app compiles and its unit tests pass on every GitHub build, and version 2.0 has been installed and used on a real phone. These parts depend on the phone and haven't been checked on a device yet:
 
-- **Widget:** how it looks on different launchers and sizes, and how often the launcher actually refreshes it.
+- **Widget:** how it looks on different launchers and sizes, how quickly the charger job fires on each maker's Android, and how far behind it gets overnight on battery.
 - **Alert timing** under Doze when the phone is idle with the screen off, and on makers with aggressive battery saving.
 - **The notification permission flow** on Android 13 and newer.
 - **History** collected over a full day with the app closed.
@@ -460,6 +489,9 @@ If something looks wrong, note the phone model, Android version and what you saw
 ---
 
 ## 17. Version history
+
+**2.3** (December 2026)
+- **Fresher widget:** it now reads the phone every time Android asks it to redraw, instead of reusing old numbers, so it matches the app. New refresh mark with an "Updated" time; tap it to refresh. Refreshes as soon as you plug in, every 3 minutes while charging, after a restart, and on screen-on and unlock when it can. Live updates every 15 seconds while the app is open.
 
 **2.2** (December 2026)
 - **Export:** share or save your History as a spreadsheet file (CSV) with a short summary, through Android's share sheet or file picker. Still no internet permission.
